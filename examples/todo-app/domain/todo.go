@@ -36,7 +36,4 @@ type TodoRepository interface {
 	Get(ctx context.Context, id int) (Todo, error)
 	Save(ctx context.Context, todo Todo) error
 	Delete(ctx context.Context, id int) error
-	// Reorder sorts todos by ids. Todos missing from ids keep their relative
-	// order after the listed ones.
-	Reorder(ctx context.Context, ids []int) error
 }

@@ -27,18 +27,25 @@ make run        # templ generate + templrx generate + go run
 
 ## What to look at
 
-| Component | File | Shows |
-| --- | --- | --- |
-| `NewTodoForm` | `presentation/view/components/new_todo_form.templ` | `templrx.State`, `OnInput` with a typed event, `OnSubmit` clearing state after the form is sent |
-| `TodoBoard` | `presentation/view/components/todo_board.templ` | `templrx.Persist` (the filter survives navigating to About and back), local reorder state derived from server props, plain Go helpers compiled to JS |
-| `DeleteButton` | `presentation/view/components/delete_button.templ` | a stateful component nested inside another one |
-| `TodoRow` | `presentation/view/components/todo_row.templ` | a plain templ component: rendered on the server, and compiled to JS only because `TodoBoard` uses it |
-| `TodosPage` | `presentation/view/pages/todos_page.templ` | `templrx.Lazy` loading `/stats` |
-| `AboutPage` | `presentation/view/pages/about_page.templ` | `templrx.Frame`: "Next tip" reloads only the tip box |
-| `Sortable` | `presentation/view/components/sortable.templ` + `sortable.ts` | an External: drag and drop in TypeScript reports moves to a Go closure; the TS props type comes from the Go signature |
+- `presentation/view/components/todo_board.templ`: `TodoBoard` renders the filter buttons, the
+  counts, and the progress ring in the browser (`templrx.Persist`, `OnClick`). The todos live in
+  the `TodoList` slot, which the server owns.
+- `presentation/view/components/todo_row.templ`: `TodoRow` is plain templ with
+  `templrx.SlotKey`, so a handler can replace or remove one row.
+- `presentation/view/components/delete_button.templ`: `DeleteButton` has its own state and sits in
+  every row. Rows added later hydrate on their own.
+- `presentation/view/components/new_todo_form.templ`: `NewTodoForm` uses `State`, `OnInput` with a
+  typed event, and `OnSubmit` to clear the input after the form is sent.
+- `presentation/view/components/progress_ring.templ` + `progress_ring.ts`: an External without
+  children. TypeScript owns the canvas; the TS props type comes from the Go signature, and
+  `onUpdate` redraws when Go sends new counts.
+- `presentation/handler/todo_handler.go`: every form is answered with `templrx.Respond`. Adding
+  appends one row, toggling replaces one row, deleting removes one row, and each also sends new
+  counts with `Rerender`. The list is never re-read for a form.
+- `presentation/view/pages/todos_page.templ`: the page passes the rows into `TodoBoard` and loads
+  `/stats` with `templrx.Lazy`.
+- `presentation/view/pages/about_page.templ`: `templrx.Frame`; "Next tip" reloads only the tip box.
 
-Adding, toggling, deleting, and saving the order are ordinary HTML forms handled by
-`presentation/handler`. Instead of redirecting, the handler answers with
-`templrx.Rerender(components.TodoBoard(...))`: one round trip that sends only new props for the
-board. The board re-renders and keeps its state (try: pick the "Active" filter, then add a todo).
-Without Turbo the handler falls back to a redirect.
+Try: pick the "Active" filter, add a todo, toggle one, delete one. The filter stays, and only the
+changed row travels over the wire. Then open About and come back: the filter is still there
+(`Persist`).

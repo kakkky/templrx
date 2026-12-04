@@ -1,15 +1,13 @@
-// Package handler holds the HTTP handlers. They render templ components as
-// usual; nothing here knows about templrx.
+// Package handler holds the HTTP handlers. Pages are rendered with templ as
+// usual; forms are answered with templrx.Respond.
 package handler
 
 import (
-	"context"
 	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
 
-	"github.com/kakkky/hotwire-go/turbo"
 	"github.com/kakkky/templrx"
 
 	"github.com/kakkky/templrx/examples/todo-app/domain"
@@ -35,42 +33,47 @@ func (h *TodoHandler) Index(w http.ResponseWriter, r *http.Request) {
 	pages.TodosPage(buildTodosPageViewModel(todos)).Render(r.Context(), w)
 }
 
+// Create appends the new todo to the list; the list is not read again.
 func (h *TodoHandler) Create(w http.ResponseWriter, r *http.Request) {
-	err := h.uc.Add(r.Context(), r.FormValue("title"))
-	if err != nil && !errors.Is(err, domain.ErrInvalidTitle) {
+	t, err := h.uc.Add(r.Context(), r.FormValue("title"))
+	if errors.Is(err, domain.ErrInvalidTitle) {
+		h.respond(w, r)
+		return
+	}
+	if err != nil {
 		serverError(w, err)
 		return
 	}
-	h.respondChanged(w, r)
+	h.respond(w, r, templrx.Append(components.TodoList, components.TodoRow(toItem(t))))
 }
 
 func (h *TodoHandler) Toggle(w http.ResponseWriter, r *http.Request) {
-	h.withID(w, r, h.uc.Toggle)
-}
-
-func (h *TodoHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	h.withID(w, r, h.uc.Delete)
-}
-
-func (h *TodoHandler) Reorder(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseForm(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+	id, ok := pathID(w, r)
+	if !ok {
 		return
 	}
-	ids := make([]int, 0, len(r.Form["id"]))
-	for _, s := range r.Form["id"] {
-		id, err := strconv.Atoi(s)
-		if err != nil {
-			http.Error(w, "invalid id", http.StatusBadRequest)
-			return
-		}
-		ids = append(ids, id)
+	t, err := h.uc.Toggle(r.Context(), id)
+	if errors.Is(err, domain.ErrTodoNotFound) {
+		h.respond(w, r, templrx.Remove(components.TodoList, id))
+		return
 	}
-	if err := h.uc.Reorder(r.Context(), ids); err != nil {
+	if err != nil {
 		serverError(w, err)
 		return
 	}
-	h.respondChanged(w, r)
+	h.respond(w, r, templrx.Replace(components.TodoList, id, components.TodoRow(toItem(t))))
+}
+
+func (h *TodoHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.uc.Delete(r.Context(), id); err != nil && !errors.Is(err, domain.ErrTodoNotFound) {
+		serverError(w, err)
+		return
+	}
+	h.respond(w, r, templrx.Remove(components.TodoList, id))
 }
 
 func (h *TodoHandler) About(w http.ResponseWriter, r *http.Request) {
@@ -80,67 +83,56 @@ func (h *TodoHandler) About(w http.ResponseWriter, r *http.Request) {
 
 // Stats is loaded lazily by the todos page.
 func (h *TodoHandler) Stats(w http.ResponseWriter, r *http.Request) {
-	todos, err := h.uc.List(r.Context())
+	total, done, err := h.uc.Counts(r.Context())
 	if err != nil {
 		serverError(w, err)
 		return
 	}
-	done := 0
-	for _, t := range todos {
-		if t.Done {
-			done++
-		}
-	}
-	pages.StatsPage(pages.StatsPageViewModel{Total: len(todos), Done: done}).Render(r.Context(), w)
+	pages.StatsPage(pages.StatsPageViewModel{Total: total, Done: done}).Render(r.Context(), w)
 }
 
-func (h *TodoHandler) withID(w http.ResponseWriter, r *http.Request, op func(ctx context.Context, id int) error) {
+// respond sends the updates together with new counts for the board, which
+// the board renders itself (filter buttons and the progress ring).
+func (h *TodoHandler) respond(w http.ResponseWriter, r *http.Request, updates ...templrx.Update) {
+	total, done, err := h.uc.Counts(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	counts := components.TodoCounts{Total: total, Done: done}
+	updates = append(updates, templrx.Rerender(components.TodoBoard(counts)))
+	if err := templrx.Respond(w, r, updates...); err != nil {
+		serverError(w, err)
+	}
+}
+
+func pathID(w http.ResponseWriter, r *http.Request) (int, bool) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
 		http.NotFound(w, r)
-		return
+		return 0, false
 	}
-	if err := op(r.Context(), id); err != nil && !errors.Is(err, domain.ErrTodoNotFound) {
-		serverError(w, err)
-		return
-	}
-	h.respondChanged(w, r)
+	return id, true
 }
 
-// respondChanged answers a form that changed todos. Turbo receives only new
-// props for TodoBoard (one round trip, no full page render); browsers without
-// Turbo are redirected back to the list.
-func (h *TodoHandler) respondChanged(w http.ResponseWriter, r *http.Request) {
-	if !turbo.IsStreamRequest(r) {
-		redirectHome(w, r)
-		return
-	}
-	todos, err := h.uc.List(r.Context())
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	turbo.StreamHeader(w)
-	board := components.TodoBoard(buildTodosPageViewModel(todos).Board)
-	if err := templrx.Rerender(board).Render(r.Context(), w); err != nil {
-		slog.Error("render failed", "err", err)
-	}
+func toItem(t domain.Todo) components.TodoItem {
+	return components.TodoItem{ID: t.ID, Title: t.Title, Done: t.Done}
 }
 
 func buildTodosPageViewModel(todos []domain.Todo) pages.TodosPageViewModel {
 	items := make([]components.TodoItem, len(todos))
+	done := 0
 	for i, t := range todos {
-		items[i] = components.TodoItem{ID: t.ID, Title: t.Title, Done: t.Done}
+		items[i] = toItem(t)
+		if t.Done {
+			done++
+		}
 	}
 	return pages.TodosPageViewModel{
 		MaxTitleLength: domain.MaxTitleLength,
-		Board:          components.TodoBoardViewModel{Todos: items},
+		Counts:         components.TodoCounts{Total: len(todos), Done: done},
+		Todos:          items,
 	}
-}
-
-// Turbo expects a 303 when a form is answered with a redirect.
-func redirectHome(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func serverError(w http.ResponseWriter, err error) {

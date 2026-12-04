@@ -74,29 +74,6 @@ func (r *TodoRepository) Delete(ctx context.Context, id int) error {
 	return nil
 }
 
-func (r *TodoRepository) Reorder(ctx context.Context, ids []int) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	rank := make(map[int]int, len(ids))
-	for i, id := range ids {
-		rank[id] = i
-	}
-	slices.SortStableFunc(r.todos, func(a, b domain.Todo) int {
-		ra, okA := rank[a.ID]
-		rb, okB := rank[b.ID]
-		switch {
-		case okA && okB:
-			return ra - rb
-		case okA:
-			return -1
-		case okB:
-			return 1
-		}
-		return 0
-	})
-	return nil
-}
-
 func (r *TodoRepository) index(id int) int {
 	return slices.IndexFunc(r.todos, func(t domain.Todo) bool { return t.ID == id })
 }

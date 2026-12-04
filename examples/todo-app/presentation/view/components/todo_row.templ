@@ -1,6 +1,10 @@
 package components
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/kakkky/templrx"
+)
 
 // TodoItem is one todo as the views see it.
 type TodoItem struct {
@@ -9,17 +13,20 @@ type TodoItem struct {
 	Done  bool
 }
 
-// TodoRow does not use templrx, so it is plain server-rendered templ. When a
-// browser component renders it, it is compiled to JS as well.
+// TodoRow is plain server-rendered templ. It lives in the TodoList slot and
+// carries its key, so handlers can replace or remove it.
 templ TodoRow(t TodoItem) {
-	<form class="toggle" method="post" action={ templ.SafeURL(fmt.Sprintf("/todos/%d/toggle", t.ID)) }>
-		<button type="submit" class={ "check", templ.KV("done", t.Done) } aria-label={ toggleLabel(t) }>
-			if t.Done {
-				✓
-			}
-		</button>
-	</form>
-	<span class={ "title", templ.KV("done", t.Done) }>{ t.Title }</span>
+	<li class={ "todo-item", templ.KV("done", t.Done) } { templrx.SlotKey(TodoList, t.ID)... }>
+		<form class="toggle" method="post" action={ templ.SafeURL(fmt.Sprintf("/todos/%d/toggle", t.ID)) }>
+			<button type="submit" class={ "check", templ.KV("done", t.Done) } aria-label={ toggleLabel(t) }>
+				if t.Done {
+					✓
+				}
+			</button>
+		</form>
+		<span class={ "title", templ.KV("done", t.Done) }>{ t.Title }</span>
+		@DeleteButton(t.ID)
+	</li>
 }
 
 func toggleLabel(t TodoItem) string {

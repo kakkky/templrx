@@ -18,8 +18,8 @@ import (
 
 var tips = []string{
 	"Pick a filter, open the About page, and come back: the filter is still there (templrx.Persist).",
-	"Adding, toggling, deleting, and reordering are answered with new props for the list, not a redirect (templrx.Rerender).",
-	"Drag a todo to reorder it. The drag and drop is TypeScript; the order is Go state (templrx.External).",
+	"Adding, toggling, and deleting send only the changed todo: the list is a server-owned templrx.Slot.",
+	"The ring next to the filters is drawn by TypeScript (templrx.External) from counts that Go passes in.",
 }
 
 type AboutPageViewModel struct {

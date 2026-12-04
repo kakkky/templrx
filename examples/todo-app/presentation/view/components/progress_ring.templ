@@ -1,0 +1,9 @@
+package components
+
+import "github.com/kakkky/templrx"
+
+// ProgressRing draws the share of done todos on a canvas. It is an External
+// without children: the canvas belongs to TypeScript.
+templ ProgressRing(done int, total int) {
+	@templrx.External("./progress_ring.ts")
+}

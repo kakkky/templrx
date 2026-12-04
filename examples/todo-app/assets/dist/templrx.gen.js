@@ -23,9 +23,6 @@ function len(x) {
 function arr(x) {
   return x == null ? [] : x;
 }
-function append(s, ...items) {
-  return s == null ? items : [...s, ...items];
-}
 function clone(x) {
   if (x == null || typeof x !== "object") return x;
   return { ...x };
@@ -879,11 +876,11 @@ function importStreamElements(fragment) {
 var identity = (key) => key;
 var _toCacheKey;
 var LRUCache = class {
-  constructor(size, toCacheKey2 = identity) {
+  constructor(size2, toCacheKey2 = identity) {
     __publicField(this, "keys", []);
     __publicField(this, "entries", {});
     __privateAdd(this, _toCacheKey);
-    this.size = size;
+    this.size = size2;
     __privateSet(this, _toCacheKey, toCacheKey2);
   }
   has(key) {
@@ -933,8 +930,8 @@ _toCacheKey = new WeakMap();
 var PREFETCH_DELAY = 100;
 var _prefetchTimeout, _maxAges;
 var PrefetchCache = class extends LRUCache {
-  constructor(size = 1, prefetchDelay = PREFETCH_DELAY) {
-    super(size, toCacheKey);
+  constructor(size2 = 1, prefetchDelay = PREFETCH_DELAY) {
+    super(size2, toCacheKey);
     __privateAdd(this, _prefetchTimeout, null);
     __privateAdd(this, _maxAges, {});
     this.prefetchDelay = prefetchDelay;
@@ -4202,8 +4199,8 @@ var MorphingPageRenderer = class extends PageRenderer {
   }
 };
 var SnapshotCache = class extends LRUCache {
-  constructor(size) {
-    super(size, toCacheKey);
+  constructor(size2) {
+    super(size2, toCacheKey);
   }
   get snapshots() {
     return this.entries;
@@ -5915,6 +5912,7 @@ var Root = class {
     const event = wrapEvent(e, () => stopped = true);
     let handled = false;
     for (let node = e.target; node; node = node.parentNode) {
+      if (node.localName === "templrx-slot") return;
       if (node.nodeType === Node.ELEMENT_NODE && node.hasAttribute(attr)) {
         const handler = this.handlers[Number(node.getAttribute(attr))];
         if (handler) {
@@ -5929,6 +5927,7 @@ var Root = class {
   }
   syncExternals() {
     for (const el of this.el.querySelectorAll("templrx-external[data-rx-ext]")) {
+      if (el.closest("templrx-slot, templrx-component[data-props]") !== this.el) continue;
       const props = this.externalProps[Number(el.getAttribute("data-rx-ext"))];
       if (props) updateExternal(el, this.callbacksRerender(props));
     }
@@ -5960,6 +5959,9 @@ function morph(el, html) {
   }
 }
 function keepExternalContents(current, next) {
+  if (next && current instanceof Element && current.localName === "templrx-slot") {
+    return false;
+  }
   if (next && current instanceof Element && current.localName === "templrx-external" && !current.hasAttribute("data-children")) {
     for (const attr of ["data-name", "data-rx-ext"]) {
       const v = next.getAttribute(attr);
@@ -6038,7 +6040,7 @@ function unmountExternal(el) {
 }
 var ComponentElement = class extends HTMLElement {
   connectedCallback() {
-    if (this.parentElement?.closest("templrx-component")) return;
+    if (this.parentElement?.closest("templrx-component, templrx-slot")?.localName === "templrx-component") return;
     if (roots.has(this) || !this.hasAttribute("data-props")) return;
     hydrate(this);
   }
@@ -6052,7 +6054,7 @@ var ComponentElement = class extends HTMLElement {
 };
 var ExternalElement = class extends HTMLElement {
   connectedCallback() {
-    if (this.closest("templrx-component")) return;
+    if (this.closest("templrx-component, templrx-slot")?.localName === "templrx-component") return;
     if (mountedExternals.has(this)) return;
     updateExternal(this, JSON.parse(this.getAttribute("data-props") ?? "{}"));
   }
@@ -6077,10 +6079,14 @@ document.addEventListener("turbo:before-morph-element", (e) => {
       root.setProps(props);
     }
     root.render();
+    for (const nextSlot of next.querySelectorAll("templrx-slot[id]:not([data-rx-keep])")) {
+      const slot = el.querySelector(`templrx-slot[id="${CSS.escape(nextSlot.id)}"]`);
+      if (slot) morphChildren(slot, nextSlot);
+    }
     return;
   }
   const m = mountedExternals.get(el);
-  if (m && !el.closest("templrx-component")) {
+  if (m && el.closest("templrx-component, templrx-slot")?.localName !== "templrx-component") {
     const props = JSON.parse(next.getAttribute("data-props") ?? "{}");
     if (!el.hasAttribute("data-children")) e.preventDefault();
     updateExternal(el, props);
@@ -6122,15 +6128,10 @@ function WriteString(w, _index, s) {
 var OnClick = (h) => eventAttrs("click", h);
 var OnInput = (h) => eventAttrs("input", h);
 var OnSubmit = (h) => eventAttrs("submit", h);
-
-// templrx:templrx:shim/slices
-var Contains = (s, v) => arr(s).some((x) => equal(x, v));
-var Index = (s, v) => arr(s).findIndex((x) => equal(x, v));
-var IndexFunc = (s, f) => arr(s).findIndex((x) => f(x));
-var Delete = (s, i, j) => [...arr(s).slice(0, i), ...arr(s).slice(j)];
-var Insert = (s, i, ...v) => [...arr(s).slice(0, i), ...v, ...arr(s).slice(i)];
-var Clone = (s) => s == null ? null : [...s];
-var Equal = (a, b) => equal(arr(a), arr(b));
+var NewSlot = (id) => ({ id });
+var Slot = (s) => ({
+  Render: (ctx, w) => (w.WriteString(`<templrx-slot id="${EscapeString(s.id)}"></templrx-slot>`), null)
+});
 
 // templrx:templrx:shim/strconv
 function Itoa(n) {
@@ -6146,41 +6147,35 @@ var TrimSpace = (s) => s.trim();
 // templrx:templrx:shim/unicode_utf8
 var RuneCountInString = (s) => Array.from(s).length;
 
-// presentation/view/components/sortable.ts
-var sortable_default = defineExternal((host, props, { onUnmount }) => {
-  let dragged = null;
-  const itemOf = (e) => e.target?.closest("[data-sort-id]") ?? null;
-  const onDragStart = (e) => {
-    const item = itemOf(e);
-    if (!item) return;
-    dragged = Number(item.dataset.sortId);
-    e.dataTransfer?.setData("text/plain", String(dragged));
-    item.classList.add("dragging");
+// presentation/view/components/progress_ring.ts
+var size = 32;
+var progress_ring_default = defineExternal((host, props, { onUpdate }) => {
+  const canvas = document.createElement("canvas");
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = size * ratio;
+  canvas.height = size * ratio;
+  canvas.style.width = `${size}px`;
+  canvas.style.height = `${size}px`;
+  canvas.setAttribute("role", "img");
+  host.append(canvas);
+  const draw = () => {
+    const ctx = canvas.getContext("2d");
+    const share = props.total === 0 ? 0 : props.done / props.total;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#e3e1da";
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2 - 3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#2f6f5e";
+    ctx.beginPath();
+    ctx.arc(size / 2, size / 2, size / 2 - 3, -Math.PI / 2, -Math.PI / 2 + share * Math.PI * 2);
+    ctx.stroke();
+    canvas.setAttribute("aria-label", `${props.done} of ${props.total} done`);
   };
-  const onDragOver = (e) => {
-    if (dragged !== null && itemOf(e)) e.preventDefault();
-  };
-  const onDrop = (e) => {
-    const item = itemOf(e);
-    if (dragged === null || !item) return;
-    e.preventDefault();
-    const to = Number(item.dataset.sortId);
-    if (to !== dragged) props.onMove(dragged, to);
-  };
-  const onDragEnd = () => {
-    dragged = null;
-    host.querySelectorAll(".dragging").forEach((el) => el.classList.remove("dragging"));
-  };
-  host.addEventListener("dragstart", onDragStart);
-  host.addEventListener("dragover", onDragOver);
-  host.addEventListener("drop", onDrop);
-  host.addEventListener("dragend", onDragEnd);
-  onUnmount(() => {
-    host.removeEventListener("dragstart", onDragStart);
-    host.removeEventListener("dragover", onDragOver);
-    host.removeEventListener("drop", onDrop);
-    host.removeEventListener("dragend", onDragEnd);
-  });
+  draw();
+  onUpdate(draw);
 });
 
 // templrx:templrx:components
@@ -6494,7 +6489,7 @@ function components$NewTodoForm(maxLength) {
     }
   })));
 }
-function components$Sortable(onMove) {
+function components$ProgressRing(done, total) {
   return GeneratedTemplate(((templ_7745c5c3_Input) => {
     let templ_7745c5c3_Err = null;
     const $defers = [];
@@ -6526,39 +6521,7 @@ function components$Sortable(onMove) {
         templ_7745c5c3_Var1 = NopComponent;
       }
       ctx = ClearChildren(ctx);
-      let templ_7745c5c3_Var2 = GeneratedTemplate(((templ_7745c5c3_Input$1) => {
-        let templ_7745c5c3_Err$1 = null;
-        const $defers2 = [];
-        let $returned2 = false;
-        try {
-          let templ_7745c5c3_W$1, ctx$1;
-          [templ_7745c5c3_W$1, ctx$1] = [templ_7745c5c3_Input$1.Writer, templ_7745c5c3_Input$1.Context];
-          let templ_7745c5c3_Buffer$1, templ_7745c5c3_IsBuffer$1;
-          [templ_7745c5c3_Buffer$1, templ_7745c5c3_IsBuffer$1] = GetBuffer(templ_7745c5c3_W$1);
-          if (!templ_7745c5c3_IsBuffer$1) {
-            $defers2.push(() => (() => {
-              let templ_7745c5c3_BufErr$1 = ReleaseBuffer(templ_7745c5c3_Buffer$1);
-              if (templ_7745c5c3_Err$1 == null) {
-                templ_7745c5c3_Err$1 = templ_7745c5c3_BufErr$1;
-              }
-            })());
-          }
-          ctx$1 = InitializeContext(ctx$1);
-          templ_7745c5c3_Err$1 = templ_7745c5c3_Var1.Render(ctx$1, templ_7745c5c3_Buffer$1);
-          if (!(templ_7745c5c3_Err$1 == null)) {
-            templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-            $returned2 = true;
-            return templ_7745c5c3_Err$1;
-          }
-          templ_7745c5c3_Err$1 = null;
-          $returned2 = true;
-          return templ_7745c5c3_Err$1;
-        } finally {
-          for (let $i = $defers2.length - 1; $i >= 0; $i--) $defers2[$i]();
-          if ($returned2) return templ_7745c5c3_Err$1;
-        }
-      }));
-      templ_7745c5c3_Err = External("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.Sortable", "presentation/view/components/sortable.ts", true, ["onMove"], onMove).Render(WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer);
+      templ_7745c5c3_Err = External("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.ProgressRing", "presentation/view/components/progress_ring.ts", false, ["done", "total"], done, total).Render(ctx, templ_7745c5c3_Buffer);
       if (!(templ_7745c5c3_Err == null)) {
         templ_7745c5c3_Err = templ_7745c5c3_Err;
         $returned = true;
@@ -6573,8 +6536,8 @@ function components$Sortable(onMove) {
     }
   }));
 }
-function components$TodoBoard(vm) {
-  return Boundary("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.TodoBoard", [clone(vm)], GeneratedTemplate(((templ_7745c5c3_Input) => {
+function components$TodoBoard(counts) {
+  return Boundary("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.TodoBoard", [clone(counts)], GeneratedTemplate(((templ_7745c5c3_Input) => {
     let templ_7745c5c3_Err = null;
     const $defers = [];
     let $returned = false;
@@ -6606,9 +6569,7 @@ function components$TodoBoard(vm) {
       }
       ctx = ClearChildren(ctx);
       const filter = Persist(() => "all");
-      const order = State(() => null);
-      let todos = components$applyOrder(vm.Todos, order.v);
-      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 1, '<section class="board"><nav class="filters" aria-label="Filter">');
+      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 1, '<section class="board"><div class="board-header"><nav class="filters" aria-label="Filter">');
       if (!(templ_7745c5c3_Err == null)) {
         templ_7745c5c3_Err = templ_7745c5c3_Err;
         $returned = true;
@@ -6653,7 +6614,7 @@ function components$TodoBoard(vm) {
           let templ_7745c5c3_Var4 = "";
           [templ_7745c5c3_Var4, templ_7745c5c3_Err] = ResolveAttributeValue(FormatBool(f === filter.v));
           if (!(templ_7745c5c3_Err == null)) {
-            templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_board.templ", Line: 32, Col: 51 };
+            templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_board.templ", Line: 47, Col: 52 };
             $returned = true;
             return templ_7745c5c3_Err;
           }
@@ -6686,7 +6647,7 @@ function components$TodoBoard(vm) {
           let templ_7745c5c3_Var5 = "";
           [templ_7745c5c3_Var5, templ_7745c5c3_Err] = JoinStringErrs(components$filterLabel(f));
           if (!(templ_7745c5c3_Err == null)) {
-            templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_board.templ", Line: 35, Col: 21 };
+            templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_board.templ", Line: 50, Col: 22 };
             $returned = true;
             return templ_7745c5c3_Err;
           }
@@ -6703,9 +6664,9 @@ function components$TodoBoard(vm) {
             return templ_7745c5c3_Err;
           }
           let templ_7745c5c3_Var6 = "";
-          [templ_7745c5c3_Var6, templ_7745c5c3_Err] = JoinStringErrs(Itoa(components$countMatching(vm.Todos, f)));
+          [templ_7745c5c3_Var6, templ_7745c5c3_Err] = JoinStringErrs(Itoa(components$TodoCounts$Of(counts, f)));
           if (!(templ_7745c5c3_Err == null)) {
-            templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_board.templ", Line: 36, Col: 67 };
+            templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_board.templ", Line: 51, Col: 54 };
             $returned = true;
             return templ_7745c5c3_Err;
           }
@@ -6729,15 +6690,52 @@ function components$TodoBoard(vm) {
         $returned = true;
         return templ_7745c5c3_Err;
       }
-      if (components$countMatching(todos, filter.v) === 0) {
-        templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 9, '<p class="empty">Nothing here.</p>');
+      templ_7745c5c3_Err = components$ProgressRing(counts.Done, counts.Total).Render(ctx, templ_7745c5c3_Buffer);
+      if (!(templ_7745c5c3_Err == null)) {
+        templ_7745c5c3_Err = templ_7745c5c3_Err;
+        $returned = true;
+        return templ_7745c5c3_Err;
+      }
+      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 9, "</div>");
+      if (!(templ_7745c5c3_Err == null)) {
+        templ_7745c5c3_Err = templ_7745c5c3_Err;
+        $returned = true;
+        return templ_7745c5c3_Err;
+      }
+      if (components$TodoCounts$Of(counts, filter.v) === 0) {
+        templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 10, '<p class="empty">Nothing here.</p>');
         if (!(templ_7745c5c3_Err == null)) {
           templ_7745c5c3_Err = templ_7745c5c3_Err;
           $returned = true;
           return templ_7745c5c3_Err;
         }
       }
-      let templ_7745c5c3_Var7 = GeneratedTemplate(((templ_7745c5c3_Input$1) => {
+      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 11, '<ul class="todo-list" data-filter="');
+      if (!(templ_7745c5c3_Err == null)) {
+        templ_7745c5c3_Err = templ_7745c5c3_Err;
+        $returned = true;
+        return templ_7745c5c3_Err;
+      }
+      let templ_7745c5c3_Var7 = "";
+      [templ_7745c5c3_Var7, templ_7745c5c3_Err] = ResolveAttributeValue(filter.v);
+      if (!(templ_7745c5c3_Err == null)) {
+        templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_board.templ", Line: 60, Col: 44 };
+        $returned = true;
+        return templ_7745c5c3_Err;
+      }
+      [, templ_7745c5c3_Err] = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7);
+      if (!(templ_7745c5c3_Err == null)) {
+        templ_7745c5c3_Err = templ_7745c5c3_Err;
+        $returned = true;
+        return templ_7745c5c3_Err;
+      }
+      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 12, '">');
+      if (!(templ_7745c5c3_Err == null)) {
+        templ_7745c5c3_Err = templ_7745c5c3_Err;
+        $returned = true;
+        return templ_7745c5c3_Err;
+      }
+      let templ_7745c5c3_Var8 = GeneratedTemplate(((templ_7745c5c3_Input$1) => {
         let templ_7745c5c3_Err$1 = null;
         const $defers2 = [];
         let $returned2 = false;
@@ -6755,153 +6753,7 @@ function components$TodoBoard(vm) {
             })());
           }
           ctx$1 = InitializeContext(ctx$1);
-          templ_7745c5c3_Err$1 = WriteString(templ_7745c5c3_Buffer$1, 10, '<ul class="todo-list">');
-          if (!(templ_7745c5c3_Err$1 == null)) {
-            templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-            $returned2 = true;
-            return templ_7745c5c3_Err$1;
-          }
-          {
-            const $t3 = todos;
-            for (let $t4 = 0; $t4 < len($t3); $t4++) {
-              const i = $t4;
-              const t = clone($t3[$t4]);
-              if (components$matches(clone(t), filter.v)) {
-                templ_7745c5c3_Err$1 = WriteString(templ_7745c5c3_Buffer$1, 11, '<li class="todo-item" draggable="true" data-sort-id="');
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                let templ_7745c5c3_Var8 = "";
-                [templ_7745c5c3_Var8, templ_7745c5c3_Err$1] = ResolveAttributeValue(Itoa(t.ID));
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = { Err: templ_7745c5c3_Err$1, FileName: "presentation/view/components/todo_board.templ", Line: 47, Col: 78 };
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                [, templ_7745c5c3_Err$1] = templ_7745c5c3_Buffer$1.WriteString(templ_7745c5c3_Var8);
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                templ_7745c5c3_Err$1 = WriteString(templ_7745c5c3_Buffer$1, 12, '"><span class="grip" aria-hidden="true">\u22EE\u22EE</span>');
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                templ_7745c5c3_Err$1 = components$TodoRow(clone(t)).Render(ctx$1, templ_7745c5c3_Buffer$1);
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                templ_7745c5c3_Err$1 = WriteString(templ_7745c5c3_Buffer$1, 13, '<span class="move"><button type="button" class="icon" aria-label="');
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                let templ_7745c5c3_Var9 = "";
-                [templ_7745c5c3_Var9, templ_7745c5c3_Err$1] = ResolveAttributeValue("Move " + t.Title + " up");
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = { Err: templ_7745c5c3_Err$1, FileName: "presentation/view/components/todo_board.templ", Line: 54, Col: 47 };
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                [, templ_7745c5c3_Err$1] = templ_7745c5c3_Buffer$1.WriteString(templ_7745c5c3_Var9);
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                templ_7745c5c3_Err$1 = WriteString(templ_7745c5c3_Buffer$1, 14, '"');
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                if (i === 0) {
-                  templ_7745c5c3_Err$1 = WriteString(templ_7745c5c3_Buffer$1, 15, " disabled");
-                  if (!(templ_7745c5c3_Err$1 == null)) {
-                    templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                    $returned2 = true;
-                    return templ_7745c5c3_Err$1;
-                  }
-                }
-                templ_7745c5c3_Err$1 = RenderAttributes(ctx$1, templ_7745c5c3_Buffer$1, OnClick((() => {
-                  order.v = components$moveID(components$idsOf(todos), t.ID, todos[i - 1].ID);
-                })));
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                templ_7745c5c3_Err$1 = WriteString(templ_7745c5c3_Buffer$1, 16, '>\u2191</button> <button type="button" class="icon" aria-label="');
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                let templ_7745c5c3_Var10 = "";
-                [templ_7745c5c3_Var10, templ_7745c5c3_Err$1] = ResolveAttributeValue("Move " + t.Title + " down");
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = { Err: templ_7745c5c3_Err$1, FileName: "presentation/view/components/todo_board.templ", Line: 61, Col: 49 };
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                [, templ_7745c5c3_Err$1] = templ_7745c5c3_Buffer$1.WriteString(templ_7745c5c3_Var10);
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                templ_7745c5c3_Err$1 = WriteString(templ_7745c5c3_Buffer$1, 17, '"');
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                if (i === len(todos) - 1) {
-                  templ_7745c5c3_Err$1 = WriteString(templ_7745c5c3_Buffer$1, 18, " disabled");
-                  if (!(templ_7745c5c3_Err$1 == null)) {
-                    templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                    $returned2 = true;
-                    return templ_7745c5c3_Err$1;
-                  }
-                }
-                templ_7745c5c3_Err$1 = RenderAttributes(ctx$1, templ_7745c5c3_Buffer$1, OnClick((() => {
-                  order.v = components$moveID(components$idsOf(todos), t.ID, todos[i + 1].ID);
-                })));
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                templ_7745c5c3_Err$1 = WriteString(templ_7745c5c3_Buffer$1, 19, ">\u2193</button></span>");
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                templ_7745c5c3_Err$1 = components$DeleteButton(t.ID).Render(ctx$1, templ_7745c5c3_Buffer$1);
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-                templ_7745c5c3_Err$1 = WriteString(templ_7745c5c3_Buffer$1, 20, "</li>");
-                if (!(templ_7745c5c3_Err$1 == null)) {
-                  templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
-                  $returned2 = true;
-                  return templ_7745c5c3_Err$1;
-                }
-              }
-            }
-          }
-          templ_7745c5c3_Err$1 = WriteString(templ_7745c5c3_Buffer$1, 21, "</ul>");
+          templ_7745c5c3_Err$1 = templ_7745c5c3_Var1.Render(ctx$1, templ_7745c5c3_Buffer$1);
           if (!(templ_7745c5c3_Err$1 == null)) {
             templ_7745c5c3_Err$1 = templ_7745c5c3_Err$1;
             $returned2 = true;
@@ -6915,74 +6767,13 @@ function components$TodoBoard(vm) {
           if ($returned2) return templ_7745c5c3_Err$1;
         }
       }));
-      templ_7745c5c3_Err = components$Sortable(((fromID, toID) => {
-        order.v = components$moveID(components$idsOf(todos), fromID, toID);
-      })).Render(WithChildren(ctx, templ_7745c5c3_Var7), templ_7745c5c3_Buffer);
+      templ_7745c5c3_Err = Slot(clone(components$TodoList)).Render(WithChildren(ctx, templ_7745c5c3_Var8), templ_7745c5c3_Buffer);
       if (!(templ_7745c5c3_Err == null)) {
         templ_7745c5c3_Err = templ_7745c5c3_Err;
         $returned = true;
         return templ_7745c5c3_Err;
       }
-      if (!Equal(components$idsOf(todos), components$idsOf(vm.Todos))) {
-        templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 22, '<form class="order-bar" method="post" action="/todos/reorder">');
-        if (!(templ_7745c5c3_Err == null)) {
-          templ_7745c5c3_Err = templ_7745c5c3_Err;
-          $returned = true;
-          return templ_7745c5c3_Err;
-        }
-        {
-          const $t5 = todos;
-          for (let $t6 = 0; $t6 < len($t5); $t6++) {
-            const t$1 = clone($t5[$t6]);
-            templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 23, '<input type="hidden" name="id" value="');
-            if (!(templ_7745c5c3_Err == null)) {
-              templ_7745c5c3_Err = templ_7745c5c3_Err;
-              $returned = true;
-              return templ_7745c5c3_Err;
-            }
-            let templ_7745c5c3_Var11 = "";
-            [templ_7745c5c3_Var11, templ_7745c5c3_Err] = ResolveAttributeValue(Itoa(t$1.ID));
-            if (!(templ_7745c5c3_Err == null)) {
-              templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_board.templ", Line: 75, Col: 62 };
-              $returned = true;
-              return templ_7745c5c3_Err;
-            }
-            [, templ_7745c5c3_Err] = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var11);
-            if (!(templ_7745c5c3_Err == null)) {
-              templ_7745c5c3_Err = templ_7745c5c3_Err;
-              $returned = true;
-              return templ_7745c5c3_Err;
-            }
-            templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 24, '"> ');
-            if (!(templ_7745c5c3_Err == null)) {
-              templ_7745c5c3_Err = templ_7745c5c3_Err;
-              $returned = true;
-              return templ_7745c5c3_Err;
-            }
-          }
-        }
-        templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 25, '<span>The order has changed.</span> <button type="button" class="link"');
-        if (!(templ_7745c5c3_Err == null)) {
-          templ_7745c5c3_Err = templ_7745c5c3_Err;
-          $returned = true;
-          return templ_7745c5c3_Err;
-        }
-        templ_7745c5c3_Err = RenderAttributes(ctx, templ_7745c5c3_Buffer, OnClick((() => {
-          order.v = null;
-        })));
-        if (!(templ_7745c5c3_Err == null)) {
-          templ_7745c5c3_Err = templ_7745c5c3_Err;
-          $returned = true;
-          return templ_7745c5c3_Err;
-        }
-        templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 26, '>Reset</button> <button type="submit">Save order</button></form>');
-        if (!(templ_7745c5c3_Err == null)) {
-          templ_7745c5c3_Err = templ_7745c5c3_Err;
-          $returned = true;
-          return templ_7745c5c3_Err;
-        }
-      }
-      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 27, "</section>");
+      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 13, "</ul></section>");
       if (!(templ_7745c5c3_Err == null)) {
         templ_7745c5c3_Err = templ_7745c5c3_Err;
         $returned = true;
@@ -6996,36 +6787,6 @@ function components$TodoBoard(vm) {
       if ($returned) return templ_7745c5c3_Err;
     }
   })));
-}
-function components$applyOrder(todos, order) {
-  if (order == null) {
-    return todos;
-  }
-  let sorted = Array.from({ length: 0 }, () => ({ ID: 0, Title: "", Done: false }));
-  {
-    const $t1 = order;
-    for (let $t2 = 0; $t2 < len($t1); $t2++) {
-      const id = $t1[$t2];
-      {
-        let i = IndexFunc(todos, ((t) => {
-          return t.ID === id;
-        }));
-        if (i >= 0) {
-          sorted = append(sorted, clone(todos[i]));
-        }
-      }
-    }
-  }
-  {
-    const $t3 = todos;
-    for (let $t4 = 0; $t4 < len($t3); $t4++) {
-      const t$1 = clone($t3[$t4]);
-      if (!Contains(order, t$1.ID)) {
-        sorted = append(sorted, clone(t$1));
-      }
-    }
-  }
-  return sorted;
 }
 function components$filterLabel(f) {
   {
@@ -7046,250 +6807,30 @@ function components$filterLabel(f) {
     }
   }
 }
-function components$countMatching(todos, filter) {
-  let n = 0;
-  {
-    const $t1 = todos;
-    for (let $t2 = 0; $t2 < len($t1); $t2++) {
-      const t = clone($t1[$t2]);
-      if (components$matches(clone(t), filter)) {
-        n++;
-      }
-    }
-  }
-  return n;
-}
-function components$matches(t, filter) {
+function components$TodoCounts$Of(c, filter) {
   {
     const $t1 = filter;
     switch (true) {
       case $t1 === "active": {
-        return !t.Done;
+        return c.Total - c.Done;
         break;
       }
       case $t1 === "done": {
-        return t.Done;
+        return c.Done;
         break;
       }
       default: {
-        return true;
+        return c.Total;
         break;
       }
     }
   }
 }
-function components$TodoRow(t) {
-  return GeneratedTemplate(((templ_7745c5c3_Input) => {
-    let templ_7745c5c3_Err = null;
-    const $defers = [];
-    let $returned = false;
-    try {
-      let templ_7745c5c3_W, ctx;
-      [templ_7745c5c3_W, ctx] = [templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context];
-      {
-        let templ_7745c5c3_CtxErr = ctx.Err();
-        if (!(templ_7745c5c3_CtxErr == null)) {
-          templ_7745c5c3_Err = templ_7745c5c3_CtxErr;
-          $returned = true;
-          return templ_7745c5c3_Err;
-        }
-      }
-      let templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer;
-      [templ_7745c5c3_Buffer, templ_7745c5c3_IsBuffer] = GetBuffer(templ_7745c5c3_W);
-      if (!templ_7745c5c3_IsBuffer) {
-        $defers.push(() => (() => {
-          let templ_7745c5c3_BufErr = ReleaseBuffer(templ_7745c5c3_Buffer);
-          if (templ_7745c5c3_Err == null) {
-            templ_7745c5c3_Err = templ_7745c5c3_BufErr;
-          }
-        })());
-      }
-      ctx = InitializeContext(ctx);
-      let templ_7745c5c3_Var1 = GetChildren(ctx);
-      if (templ_7745c5c3_Var1 == null) {
-        templ_7745c5c3_Var1 = NopComponent;
-      }
-      ctx = ClearChildren(ctx);
-      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 1, '<form class="toggle" method="post" action="');
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      let templ_7745c5c3_Var2 = "";
-      [templ_7745c5c3_Var2, templ_7745c5c3_Err] = JoinURLErrs(Sprintf("/todos/%d/toggle", t.ID));
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_row.templ", Line: 15, Col: 97 };
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      [, templ_7745c5c3_Err] = templ_7745c5c3_Buffer.WriteString(EscapeString(templ_7745c5c3_Var2));
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 2, '">');
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      let templ_7745c5c3_Var3 = ["check", KV("done", t.Done)];
-      templ_7745c5c3_Err = RenderCSSItems(ctx, templ_7745c5c3_Buffer, ...arr(templ_7745c5c3_Var3));
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 3, '<button type="submit" class="');
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      let templ_7745c5c3_Var4 = "";
-      [templ_7745c5c3_Var4, templ_7745c5c3_Err] = ResolveAttributeValue(CSSClasses(templ_7745c5c3_Var3).String());
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_row.templ", Line: 1, Col: 0 };
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      [, templ_7745c5c3_Err] = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var4);
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 4, '" aria-label="');
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      let templ_7745c5c3_Var5 = "";
-      [templ_7745c5c3_Var5, templ_7745c5c3_Err] = ResolveAttributeValue(components$toggleLabel(clone(t)));
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_row.templ", Line: 16, Col: 95 };
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      [, templ_7745c5c3_Err] = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var5);
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 5, '">');
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      if (t.Done) {
-        templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 6, "\u2713");
-        if (!(templ_7745c5c3_Err == null)) {
-          templ_7745c5c3_Err = templ_7745c5c3_Err;
-          $returned = true;
-          return templ_7745c5c3_Err;
-        }
-      }
-      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 7, "</button></form>");
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      let templ_7745c5c3_Var6 = ["title", KV("done", t.Done)];
-      templ_7745c5c3_Err = RenderCSSItems(ctx, templ_7745c5c3_Buffer, ...arr(templ_7745c5c3_Var6));
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 8, '<span class="');
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      let templ_7745c5c3_Var7 = "";
-      [templ_7745c5c3_Var7, templ_7745c5c3_Err] = ResolveAttributeValue(CSSClasses(templ_7745c5c3_Var6).String());
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_row.templ", Line: 1, Col: 0 };
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      [, templ_7745c5c3_Err] = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var7);
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 9, '">');
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      let templ_7745c5c3_Var8 = "";
-      [templ_7745c5c3_Var8, templ_7745c5c3_Err] = JoinStringErrs(t.Title);
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_row.templ", Line: 22, Col: 60 };
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      [, templ_7745c5c3_Err] = templ_7745c5c3_Buffer.WriteString(EscapeString(templ_7745c5c3_Var8));
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 10, "</span>");
-      if (!(templ_7745c5c3_Err == null)) {
-        templ_7745c5c3_Err = templ_7745c5c3_Err;
-        $returned = true;
-        return templ_7745c5c3_Err;
-      }
-      templ_7745c5c3_Err = null;
-      $returned = true;
-      return templ_7745c5c3_Err;
-    } finally {
-      for (let $i = $defers.length - 1; $i >= 0; $i--) $defers[$i]();
-      if ($returned) return templ_7745c5c3_Err;
-    }
-  }));
-}
-function components$moveID(ids, fromID, toID) {
-  let from = Index(ids, fromID);
-  let to = Index(ids, toID);
-  if (from < 0 || to < 0) {
-    return ids;
-  }
-  let moved = Delete(Clone(ids), from, from + 1);
-  return Insert(moved, to, fromID);
-}
-function components$idsOf(todos) {
-  let ids = Array.from({ length: 0 }, () => 0);
-  {
-    const $t1 = todos;
-    for (let $t2 = 0; $t2 < len($t1); $t2++) {
-      const t = clone($t1[$t2]);
-      ids = append(ids, t.ID);
-    }
-  }
-  return ids;
-}
-function components$toggleLabel(t) {
-  if (t.Done) {
-    return "Mark " + t.Title + " as not done";
-  }
-  return "Mark " + t.Title + " as done";
-}
+var components$TodoList = NewSlot("todo-list");
 registerComponent("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.DeleteButton", components$DeleteButton, (p) => [p[0]]);
 registerComponent("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.NewTodoForm", components$NewTodoForm, (p) => [p[0]]);
 registerComponent("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.TodoBoard", components$TodoBoard, (p) => [p[0]]);
-registerExternal("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.Sortable", sortable_default);
+registerExternal("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.ProgressRing", progress_ring_default);
 
 // templrx:templrx:entry
 start2();

@@ -14,7 +14,6 @@ func NewHandler(todo *handler.TodoHandler) http.Handler {
 	mux.HandleFunc("GET /about", todo.About)
 	mux.HandleFunc("GET /stats", todo.Stats)
 	mux.HandleFunc("POST /todos", todo.Create)
-	mux.HandleFunc("POST /todos/reorder", todo.Reorder)
 	mux.HandleFunc("POST /todos/{id}/toggle", todo.Toggle)
 	mux.HandleFunc("POST /todos/{id}/delete", todo.Delete)
 	mux.Handle("GET /assets/", http.StripPrefix("/assets/", cacheForever(http.FileServerFS(assets.FS()))))

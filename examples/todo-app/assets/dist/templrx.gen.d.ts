@@ -19,8 +19,9 @@ declare module "templrx" {
 }
 
 declare module "templrx:types" {
-	/** Props of Sortable (presentation/view/components/sortable.ts). */
-	export type Sortable = {
-		onMove: (fromID: number, toID: number) => void;
+	/** Props of ProgressRing (presentation/view/components/progress_ring.ts). */
+	export type ProgressRing = {
+		done: number;
+		total: number;
 	};
 }

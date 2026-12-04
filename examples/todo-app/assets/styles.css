@@ -117,10 +117,22 @@ button.danger {
 	color: var(--danger);
 }
 
+.board-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 0.75rem;
+}
+
 .filters {
 	display: flex;
 	gap: 0.4rem;
-	margin-bottom: 0.75rem;
+}
+
+/* The list lives in a server-owned slot; the filter only hides items. */
+.todo-list[data-filter="active"] .todo-item.done,
+.todo-list[data-filter="done"] .todo-item:not(.done) {
+	display: none;
 }
 
 .filter.selected {
@@ -148,9 +160,6 @@ button.danger {
 	border-radius: 8px;
 }
 
-.todo-list:empty {
-	display: none;
-}
 
 .todo-item {
 	display: flex;
@@ -164,15 +173,7 @@ button.danger {
 	border-top: none;
 }
 
-.todo-item.dragging {
-	opacity: 0.4;
-}
 
-.grip {
-	color: var(--line);
-	cursor: grab;
-	letter-spacing: -0.2em;
-}
 
 .toggle,
 .delete {
@@ -203,24 +204,8 @@ button.danger {
 	text-decoration: line-through;
 }
 
-.move {
-	display: flex;
-	gap: 0.2rem;
-}
 
-.order-bar {
-	display: flex;
-	align-items: center;
-	gap: 0.5rem;
-	margin-top: 0.75rem;
-	padding: 0.5rem 0.75rem;
-	border-radius: 8px;
-	background: #e7f0ec;
-}
 
-.order-bar span {
-	flex: 1;
-}
 
 code {
 	background: #ecebe5;

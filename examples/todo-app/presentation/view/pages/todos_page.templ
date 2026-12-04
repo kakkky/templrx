@@ -9,14 +9,19 @@ import (
 
 type TodosPageViewModel struct {
 	MaxTitleLength int
-	Board          components.TodoBoardViewModel
+	Counts         components.TodoCounts
+	Todos          []components.TodoItem
 }
 
 templ TodosPage(vm TodosPageViewModel) {
 	@layout.Base("Todos") {
 		<h1>Todos</h1>
 		@components.NewTodoForm(vm.MaxTitleLength)
-		@components.TodoBoard(vm.Board)
+		@components.TodoBoard(vm.Counts) {
+			for _, t := range vm.Todos {
+				@components.TodoRow(t)
+			}
+		}
 		@templrx.Lazy("stats", "/stats") {
 			<p class="stats muted">Loading stats…</p>
 		}
