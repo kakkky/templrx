@@ -1,0 +1,154 @@
+package components
+
+import (
+	"slices"
+	"strconv"
+
+	"github.com/kakkky/templrx"
+)
+
+const (
+	FilterAll    = "all"
+	FilterActive = "active"
+	FilterDone   = "done"
+)
+
+type TodoBoardViewModel struct {
+	Todos []TodoItem
+}
+
+// TodoBoard lists todos. Filtering and reordering happen in the browser;
+// toggling, deleting, and saving the order go to the server through forms.
+templ TodoBoard(vm TodoBoardViewModel) {
+	{{ filter := templrx.Persist(FilterAll) }}
+	{{ order := templrx.State([]int(nil)) }}
+	{{ todos := applyOrder(vm.Todos, order) }}
+	<section class="board">
+		<nav class="filters" aria-label="Filter">
+			for _, f := range []string{FilterAll, FilterActive, FilterDone} {
+				<button
+					type="button"
+					class={ "filter", templ.KV("selected", f == filter) }
+					aria-pressed={ strconv.FormatBool(f == filter) }
+					{ templrx.OnClick(func() { filter = f })... }
+				>
+					{ filterLabel(f) }
+					<span class="count">{ strconv.Itoa(countMatching(vm.Todos, f)) }</span>
+				</button>
+			}
+		</nav>
+		if countMatching(todos, filter) == 0 {
+			<p class="empty">Nothing here.</p>
+		}
+		@Sortable(func(fromID, toID int) { order = moveID(idsOf(todos), fromID, toID) }) {
+			<ul class="todo-list">
+				for i, t := range todos {
+					if matches(t, filter) {
+						<li class="todo-item" draggable="true" data-sort-id={ strconv.Itoa(t.ID) }>
+							<span class="grip" aria-hidden="true">⋮⋮</span>
+							@TodoRow(t)
+							<span class="move">
+								<button
+									type="button"
+									class="icon"
+									aria-label={ "Move " + t.Title + " up" }
+									disabled?={ i == 0 }
+									{ templrx.OnClick(func() { order = moveID(idsOf(todos), t.ID, todos[i-1].ID) })... }
+								>↑</button>
+								<button
+									type="button"
+									class="icon"
+									aria-label={ "Move " + t.Title + " down" }
+									disabled?={ i == len(todos)-1 }
+									{ templrx.OnClick(func() { order = moveID(idsOf(todos), t.ID, todos[i+1].ID) })... }
+								>↓</button>
+							</span>
+							@DeleteButton(t.ID)
+						</li>
+					}
+				}
+			</ul>
+		}
+		if !slices.Equal(idsOf(todos), idsOf(vm.Todos)) {
+			<form class="order-bar" method="post" action="/todos/reorder">
+				for _, t := range todos {
+					<input type="hidden" name="id" value={ strconv.Itoa(t.ID) }/>
+				}
+				<span>The order has changed.</span>
+				<button type="button" class="link" { templrx.OnClick(func() { order = nil })... }>Reset</button>
+				<button type="submit">Save order</button>
+			</form>
+		}
+	</section>
+}
+
+func filterLabel(f string) string {
+	switch f {
+	case FilterActive:
+		return "Active"
+	case FilterDone:
+		return "Done"
+	default:
+		return "All"
+	}
+}
+
+func matches(t TodoItem, filter string) bool {
+	switch filter {
+	case FilterActive:
+		return !t.Done
+	case FilterDone:
+		return t.Done
+	default:
+		return true
+	}
+}
+
+func countMatching(todos []TodoItem, filter string) int {
+	n := 0
+	for _, t := range todos {
+		if matches(t, filter) {
+			n++
+		}
+	}
+	return n
+}
+
+func idsOf(todos []TodoItem) []int {
+	ids := make([]int, 0, len(todos))
+	for _, t := range todos {
+		ids = append(ids, t.ID)
+	}
+	return ids
+}
+
+// applyOrder sorts todos by the ids in order. Todos missing from order (added
+// after the order was changed) come last in their server order.
+func applyOrder(todos []TodoItem, order []int) []TodoItem {
+	if order == nil {
+		return todos
+	}
+	sorted := make([]TodoItem, 0, len(todos))
+	for _, id := range order {
+		if i := slices.IndexFunc(todos, func(t TodoItem) bool { return t.ID == id }); i >= 0 {
+			sorted = append(sorted, todos[i])
+		}
+	}
+	for _, t := range todos {
+		if !slices.Contains(order, t.ID) {
+			sorted = append(sorted, t)
+		}
+	}
+	return sorted
+}
+
+// moveID moves fromID to the position of toID.
+func moveID(ids []int, fromID, toID int) []int {
+	from := slices.Index(ids, fromID)
+	to := slices.Index(ids, toID)
+	if from < 0 || to < 0 {
+		return ids
+	}
+	moved := slices.Delete(slices.Clone(ids), from, from+1)
+	return slices.Insert(moved, to, fromID)
+}

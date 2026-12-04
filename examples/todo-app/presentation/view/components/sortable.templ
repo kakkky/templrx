@@ -1,0 +1,12 @@
+package components
+
+import "github.com/kakkky/templrx"
+
+// Sortable adds drag and drop reordering to the elements with a
+// data-sort-id attribute among its children. It only reports moves; the
+// order itself is Go state of the caller.
+templ Sortable(onMove func(fromID, toID int)) {
+	@templrx.External("./sortable.ts") {
+		{ children... }
+	}
+}

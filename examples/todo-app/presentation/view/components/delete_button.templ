@@ -1,0 +1,20 @@
+package components
+
+import (
+	"fmt"
+
+	"github.com/kakkky/templrx"
+)
+
+// DeleteButton asks for confirmation before posting the delete form.
+templ DeleteButton(id int) {
+	{{ armed := templrx.State(false) }}
+	<form class="delete" method="post" action={ templ.SafeURL(fmt.Sprintf("/todos/%d/delete", id)) }>
+		if armed {
+			<button type="submit" class="danger" { templrx.OnClick(func() { armed = false })... }>Delete?</button>
+			<button type="button" class="link" { templrx.OnClick(func() { armed = false })... }>Cancel</button>
+		} else {
+			<button type="button" class="icon" aria-label="Delete" { templrx.OnClick(func() { armed = true })... }>✕</button>
+		}
+	</form>
+}

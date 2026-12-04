@@ -1,0 +1,36 @@
+package components
+
+import (
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/kakkky/templrx"
+	"github.com/kakkky/templrx/dom"
+)
+
+// NewTodoForm posts a new todo. The character counter and the disabled state
+// of the button are computed in the browser.
+templ NewTodoForm(maxLength int) {
+	{{ title := templrx.State("") }}
+	{{ length := utf8.RuneCountInString(title) }}
+	<form
+		class="new-todo"
+		method="post"
+		action="/todos"
+		{ templrx.OnSubmit(func() { title = "" })... }
+	>
+		<input
+			type="text"
+			name="title"
+			placeholder="What needs to be done?"
+			autocomplete="off"
+			value={ title }
+			{ templrx.OnInput(func(e dom.InputEvent) { title = e.Value() })... }
+		/>
+		<span class={ "counter", templ.KV("over", length > maxLength) }>
+			{ strconv.Itoa(length) }/{ strconv.Itoa(maxLength) }
+		</span>
+		<button type="submit" disabled?={ strings.TrimSpace(title) == "" || length > maxLength }>Add</button>
+	</form>
+}

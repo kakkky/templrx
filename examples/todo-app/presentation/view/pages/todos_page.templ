@@ -1,0 +1,19 @@
+package pages
+
+import (
+	"github.com/kakkky/templrx/examples/todo-app/presentation/view/components"
+	"github.com/kakkky/templrx/examples/todo-app/presentation/view/layout"
+)
+
+type TodosPageViewModel struct {
+	MaxTitleLength int
+	Board          components.TodoBoardViewModel
+}
+
+templ TodosPage(vm TodosPageViewModel) {
+	@layout.Base("Todos") {
+		<h1>Todos</h1>
+		@components.NewTodoForm(vm.MaxTitleLength)
+		@components.TodoBoard(vm.Board)
+	}
+}

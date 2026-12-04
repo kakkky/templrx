@@ -1,0 +1,16 @@
+package pages
+
+import "github.com/kakkky/templrx/examples/todo-app/presentation/view/layout"
+
+// AboutPage is plain templ with no templrx component on it.
+templ AboutPage() {
+	@layout.Base("About") {
+		<h1>About</h1>
+		<p>
+			This page is plain server-rendered templ. Navigating here and back keeps the
+			filter you picked on the todo list, because it is declared with
+			<code>templrx.Persist</code>.
+		</p>
+		<p><a href="/">Back to the todos</a></p>
+	}
+}

@@ -1,0 +1,36 @@
+package layout
+
+import (
+	"github.com/kakkky/templrx"
+
+	"github.com/kakkky/templrx/examples/todo-app/assets"
+)
+
+// Base wraps every page.
+templ Base(title string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ title } · templrx todo</title>
+			<link rel="stylesheet" href={ assets.URL("styles.css") }/>
+			@templrx.Head(assets.URL("dist/templrx.gen.js"))
+		</head>
+		<body>
+			<header class="site-header">
+				<a class="brand" href="/">templrx<span>todo</span></a>
+				<nav>
+					<a href="/">Todos</a>
+					<a href="/about">About</a>
+				</nav>
+			</header>
+			<main>
+				{ children... }
+			</main>
+			<footer class="site-footer">
+				Rendered on the server with templ. Components with state run in the browser, compiled from Go.
+			</footer>
+		</body>
+	</html>
+}
