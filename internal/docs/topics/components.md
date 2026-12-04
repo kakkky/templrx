@@ -98,3 +98,20 @@ render.
 
 Plain templ components and Go helper functions called by a component are compiled too. See
 `go-subset` for what they may use.
+
+## Performance
+
+A state change runs the whole function of the component that owns the state and compares the
+output with the last one; only what changed reaches the DOM (changed values are written in place,
+added or removed elements are inserted or removed). The cost grows with the size of that
+component's output, not with the size of the change.
+
+- Keep state in the smallest component that needs it. State of one row belongs in a row
+  component: a change to it renders that row only.
+- In a large list, render rows as child components. A row whose props did not change is not
+  rendered again when the list re-renders, as long as its props are basic values or structs of
+  them; a func prop (e.g. an `onRemove` callback) makes the row render every time.
+- Give list items an `id` (or render them with `templrx.Keyed`), so that reordered or removed
+  items are matched instead of rewritten.
+- A change to the list component's own state (e.g. which row is selected) still renders every
+  row; for a few hundred rows this is a few milliseconds.
