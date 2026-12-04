@@ -794,7 +794,7 @@ function textTarget(run) {
 			}
 			const text = decodeEntities(joinRange(next, run.start, run.end));
 			// An empty text is no node at all: the structure changed.
-			if (text === null || text === "") return false;
+			if (text === "") return false;
 			if (run.node.data !== text) run.node.data = text;
 			return true;
 		},
@@ -854,7 +854,6 @@ function parseAttributes(html) {
 	let end = 0;
 	while ((m = re.exec(body)) !== null) {
 		const value = decodeEntities(m[2] ?? m[3] ?? m[4] ?? "");
-		if (value === null) return null;
 		const name = m[1].toLowerCase();
 		if (!attrs.has(name)) attrs.set(name, value);
 		end = re.lastIndex;
@@ -863,20 +862,13 @@ function parseAttributes(html) {
 	return attrs;
 }
 
-const entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-
-// decodeEntities decodes the character references templ writes. It returns
-// null for named references it does not know; those are morphed.
+// decodeEntities decodes character references the way the HTML parser does
+// in text and attribute values, by letting the browser parse them.
+const decoder = document.createElement("textarea");
 function decodeEntities(s) {
 	if (!s.includes("&")) return s;
-	let unknown = false;
-	const out = s.replace(/&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g, (m, ref) => {
-		if (ref[0] === "#") return String.fromCodePoint(ref[1] === "x" || ref[1] === "X" ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10));
-		if (ref in entities) return entities[ref];
-		unknown = true;
-		return m;
-	});
-	return unknown ? null : out;
+	decoder.innerHTML = s;
+	return decoder.value;
 }
 
 // Idiomorph never reuses an element whose id is gone from the new content (it
