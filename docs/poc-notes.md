@@ -70,7 +70,7 @@ Everything here is open to change.
 
 - `State` is a generic function `func State[T any](initial T) T`, not a type alias. A type alias
   and a function cannot share the name `State`, and the alias was not needed for the call syntax.
-- Event binders take either `func()` or `func(webapi.XxxEvent)` via a union constraint
+- Event handlers take either `func()` or `func(webapi.XxxEvent)` via a union constraint
   (`F func() | func(webapi.MouseEvent)`), answering the open question about argument-less handlers.
 - State is not serialized into the HTML. The initial value is re-evaluated in the browser from the
   serialized props, which gives the same result as on the server.

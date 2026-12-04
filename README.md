@@ -213,20 +213,18 @@ it directly. templrx does not deliver anything over SSE or WebSockets.
 When you need a JS library or a browser API that templrx does not expose, declare an External:
 
 ```templ
-templ Sortable(onMove func(fromID, toID int)) {
-	@templrx.External("./sortable.ts") {
-		{ children... }
-	}
+templ ProgressRing(done int, total int) {
+	@templrx.External("./progress_ring.ts")
 }
 ```
 
 ```ts
 import { defineExternal } from "templrx";
-import type { Sortable } from "templrx:types"; // generated from the Go signature
+import type { ProgressRing } from "templrx:types"; // generated from the Go signature
 
-export default defineExternal<Sortable>((host, props, { onUpdate, onUnmount }) => {
-	// mount: set up the library on host (or host's children)
-	// props.onMove(1, 2) calls the Go closure and re-renders
+export default defineExternal<ProgressRing>((host, props, { onUpdate, onUnmount }) => {
+	// mount: draw into host (or attach behavior to its children)
+	onUpdate(() => {/* props.done / props.total changed: redraw */});
 	onUnmount(() => {/* clean up */});
 });
 ```
@@ -308,5 +306,5 @@ This is a PoC. See [docs/brainstorm.md](./docs/brainstorm.md) for the design dir
 [docs/architecture.md](./docs/architecture.md) for the repository layout and where to start
 reading.
 
-Next up: keys for lists, goroutines (structured to the component lifetime), event functions
-generated from WebIDL, typed browser API bindings, and browser reload in `templrx dev`.
+Next up: keys for lists, goroutines (structured to the component lifetime), more of the browser
+API in `webapi` (`Document`, `Window`, `Storage`, ...), and browser reload in `templrx dev`.

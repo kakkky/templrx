@@ -34,8 +34,9 @@ make run        # templ generate + templrx generate + go run
   `templrx.SlotKey`, so a handler can replace or remove one row.
 - `presentation/view/components/delete_button.templ`: `DeleteButton` has its own state and sits in
   every row. Rows added later hydrate on their own.
-- `presentation/view/components/new_todo_form.templ`: `NewTodoForm` uses `State`, `OnInput` with a
-  typed event, and `OnSubmit` to clear the input after the form is sent.
+- `presentation/view/components/new_todo_form.templ`: `NewTodoForm` uses `State`, `OnInput`
+  reading the value through `e.Target().(webapi.HTMLInputElement)`, `OnFocus` / `OnBlur` (events
+  that do not bubble), and `OnSubmit` to clear the input after the form is sent.
 - `presentation/view/components/progress_ring.templ` + `progress_ring.ts`: an External without
   children. TypeScript owns the canvas; the TS props type comes from the Go signature, and
   `onUpdate` redraws when Go sends new counts.

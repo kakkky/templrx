@@ -77,6 +77,8 @@ Each step leaves something that works on its own.
 5. `internal/generator/dts.go`: TS types of Externals.
 6. `internal/generator/generator.go`: ties 2–5 together.
 7. `internal/toolchain/`, `internal/command/`, `cmd/templrx/`: the CLI.
+8. `internal/webapigen/`: how `webapi` and the event handlers are generated (only needed when
+   updating the Web IDL data or widening the scope).
 
 ## webapi and Web IDL
 

@@ -4,7 +4,7 @@ description: Read when writing or changing a templ component that runs in the br
 # Components
 
 A component is a plain templ function. Calling any of `templrx.State`, `templrx.Persist`, or an
-event binder (`templrx.OnClick`, ...) inside it makes it run in the browser too. Callers do not
+event handler (`templrx.OnClick`, ...) inside it makes it run in the browser too. Callers do not
 need to know.
 
 ## State
