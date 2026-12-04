@@ -306,5 +306,5 @@ This is a PoC. See [docs/brainstorm.md](./docs/brainstorm.md) for the design dir
 [docs/architecture.md](./docs/architecture.md) for the repository layout and where to start
 reading.
 
-Next up: keys for lists, goroutines (structured to the component lifetime), more of the browser
+Next up: goroutines (structured to the component lifetime), more of the browser
 API in `webapi` (`Document`, `Window`, `Storage`, ...), and browser reload in `templrx dev`.

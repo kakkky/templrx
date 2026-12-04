@@ -75,13 +75,26 @@ Props are the function arguments.
 ## Nesting
 
 Components can render other components. A child's state is kept by its name and call order
-within the parent. There are no keys yet, so state can move to another item when a list is
-reordered.
+within the parent, so in a list that is reordered or filtered, state stays at its position, not
+with its item. Give such children a key with `templrx.Keyed` to keep state with the item:
+
+```templ
+for _, t := range todos {
+	@templrx.Keyed(t.ID, TodoItem(t))
+}
+```
+
+Keys must be unique among the components rendered by the same component.
 
 A child whose own state changes re-renders alone, so a list of child components with their own
 state stays cheap to update. To change what the parent shows, assign to the parent's state (e.g.
 through a func prop); changing a value the parent owns in place (through a pointer prop) does not
 re-render the parent.
+
+When the parent re-renders, a child is not rendered again if its props are the same as last time
+and it has no children. This applies to props that are basic values (numbers, strings, bools) or
+structs of basic values; children with funcs, slices, maps, or nested structs as props always
+render.
 
 Plain templ components and Go helper functions called by a component are compiled too. See
 `go-subset` for what they may use.

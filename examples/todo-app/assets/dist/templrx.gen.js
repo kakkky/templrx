@@ -5762,6 +5762,7 @@ var Instance = class _Instance {
     root.instances.set(this.id, this);
     this.inner = null;
     this.ctx = null;
+    this.props = null;
   }
   begin(r, inner, ctx) {
     this.cursor = 0;
@@ -5814,16 +5815,27 @@ var Instance = class _Instance {
     for (const c of this.children.values()) c.dispose();
   }
   // Child components are identified by name and call order within the
-  // parent, like hooks. TODO: keys for lists.
-  child(name) {
-    const n = this.childCounts.get(name) ?? 0;
-    this.childCounts.set(name, n + 1);
-    const key = `${name}#${n}`;
-    this.seen.add(key);
-    let c = this.children.get(key);
+  // parent, like hooks, or by name and key when rendered with
+  // templrx.Keyed.
+  child(name, key) {
+    let id;
+    if (key !== void 0) {
+      id = `${name}@${JSON.stringify(key)}`;
+      if (this.seen.has(id)) {
+        console.error(`templrx: duplicate key ${JSON.stringify(key)} for ${name}; keys must be unique within a component`);
+        id = void 0;
+      }
+    }
+    if (id === void 0) {
+      const n = this.childCounts.get(name) ?? 0;
+      this.childCounts.set(name, n + 1);
+      id = `${name}#${n}`;
+    }
+    this.seen.add(id);
+    let c = this.children.get(id);
     if (!c) {
-      c = new _Instance(this.root, this, `${this.path}/${key}`);
-      this.children.set(key, c);
+      c = new _Instance(this.root, this, `${this.path}/${id}`);
+      this.children.set(id, c);
     }
     return c;
   }
@@ -5903,14 +5915,52 @@ function eventAttrs(type, handler) {
   rendering.eventTypes.add(type);
   return /* @__PURE__ */ new Map([[`data-rx-on-${type}`, ""]]);
 }
-function Component(name, _props, inner) {
+function propsSnapshot(props) {
+  const out = [];
+  for (const p of props) {
+    if (p === null || typeof p !== "object") {
+      if (typeof p === "function") return null;
+      out.push(p);
+    } else if (Object.getPrototypeOf(p) === Object.prototype || Object.getPrototypeOf(p) === null) {
+      for (const v of Object.values(p)) if (v !== null && (typeof v === "object" || typeof v === "function")) return null;
+      out.push({ ...p });
+    } else {
+      return null;
+    }
+  }
+  return out;
+}
+function sameProps(a, b) {
+  if (a === null || b === null || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const x = a[i];
+    const y = b[i];
+    if (x === y) continue;
+    if (x === null || y === null || typeof x !== "object" || typeof y !== "object") return false;
+    const kx = Object.keys(x);
+    if (kx.length !== Object.keys(y).length || kx.some((k) => x[k] !== y[k])) return false;
+  }
+  return true;
+}
+function Component(name, props, inner) {
   return {
     Render(ctx, w) {
       const r = rendering;
       if (r === null) throw new Error(`templrx: ${name} rendered outside of a templrx root`);
       const isRoot = r.stack.length === 0;
-      const inst = isRoot ? r.root.instance : r.stack[r.stack.length - 1].child(name);
-      if (!isRoot) w.WriteString(`<templrx-component data-name="${EscapeString(name)}" data-rx-id="${inst.id}">`);
+      const key = r.key;
+      r.key = void 0;
+      const inst = isRoot ? r.root.instance : r.stack[r.stack.length - 1].child(name, key);
+      if (!isRoot) {
+        const open = `<templrx-component data-name="${EscapeString(name)}" id="rx-${inst.id}" data-rx-id="${inst.id}"`;
+        const snapshot = propsSnapshot(props);
+        if (inst.inner !== null && ctx.children == null && !r.dirty.has(inst) && sameProps(inst.props, snapshot)) {
+          w.WriteString(`${open} data-rx-skip></templrx-component>`);
+          return null;
+        }
+        inst.props = snapshot;
+        w.WriteString(`${open}>`);
+      }
       inst.begin(r, inner, ctx);
       r.stack.push(inst);
       let err;
@@ -6011,27 +6061,28 @@ var Root = class {
   // flush renders the dirty instances. An instance whose ancestor is also
   // dirty is rendered by that ancestor.
   flush() {
-    const dirty = [...this.dirty];
+    const dirty = new Set(this.dirty);
     this.dirty.clear();
-    if (dirty.includes(this.instance)) return this.render();
+    if (dirty.has(this.instance)) return this.render(dirty);
     for (const inst of dirty) {
-      if (inst.disposed || dirty.some((other) => inst.isWithin(other))) continue;
+      if (inst.disposed || [...dirty].some((other) => inst.isWithin(other))) continue;
       const el = this.el.querySelector(`templrx-component[data-rx-id="${inst.id}"]`);
-      if (!el || !inst.inner) return this.render();
-      this.renderInto(el, [inst], (w) => inst.inner.Render(inst.ctx, w), inst);
+      if (!el || !inst.inner) return this.render(dirty);
+      this.renderInto(el, [inst], (w) => inst.inner.Render(inst.ctx, w), inst, dirty);
     }
   }
-  // render renders the whole root with its props.
-  render() {
+  // render renders the whole root with its props. Children not in dirty may
+  // keep their DOM if their props did not change.
+  render(dirty = /* @__PURE__ */ new Set()) {
     this.dirty.clear();
-    this.renderInto(this.el, [], (w) => this.definition.fn(...this.props).Render(rootContext, w), this.instance);
+    this.renderInto(this.el, [], (w) => this.definition.fn(...this.props).Render(rootContext, w), this.instance, dirty);
   }
   // renderInto renders into el, starting with stack as the component stack,
   // and morphs the result into el.
-  renderInto(el, stack, renderFn, inst) {
+  renderInto(el, stack, renderFn, inst, dirty) {
     const buf = new Buffer2();
     const prev = rendering;
-    rendering = { root: this, stack, persisted: /* @__PURE__ */ new Set(), eventTypes: /* @__PURE__ */ new Set(), rendered: [] };
+    rendering = { root: this, stack, dirty, key: void 0, persisted: /* @__PURE__ */ new Set(), eventTypes: /* @__PURE__ */ new Set(), rendered: [] };
     const r = rendering;
     let err;
     try {
@@ -6049,6 +6100,11 @@ var Root = class {
     this.listen(r.eventTypes);
     for (const s of r.persisted) writePersisted(s);
     morph(el, buf.s);
+    for (const missing of el.querySelectorAll("templrx-component[data-rx-skip]")) {
+      missing.removeAttribute("data-rx-skip");
+      const child = this.instances.get(Number(missing.getAttribute("data-rx-id")));
+      if (child?.inner) this.renderInto(missing, [child], (w) => child.inner.Render(child.ctx, w), child, /* @__PURE__ */ new Set());
+    }
     this.syncExternals(el);
   }
   dispatch(e) {
@@ -6099,17 +6155,29 @@ function morph(el, html) {
 function removeStaleIds(el, next) {
   const ids = /* @__PURE__ */ new Set();
   for (const n of next.querySelectorAll("[id]")) ids.add(n.getAttribute("id"));
+  const skipped = /* @__PURE__ */ new Set();
+  for (const n of next.querySelectorAll("templrx-component[data-rx-skip]")) skipped.add(n.getAttribute("data-rx-id"));
   for (const old of el.querySelectorAll("[id]")) {
     if (ids.has(old.getAttribute("id")) || !el.contains(old)) continue;
     const owner = old.parentElement.closest("templrx-slot, templrx-external:not([data-children])");
     if (owner && el.contains(owner)) continue;
+    if (skipped.size > 0 && insideSkipped(old, el, skipped)) continue;
     if ([...old.querySelectorAll("[id]")].some((d) => ids.has(d.getAttribute("id")))) continue;
     old.remove();
   }
 }
 function beforeNodeMorphed(current, next) {
   if (!keepExternalContents(current, next)) return false;
+  if (next instanceof Element && next.hasAttribute("data-rx-skip") && current.getAttribute("data-rx-id") === next.getAttribute("data-rx-id")) {
+    return false;
+  }
   return !(next && current.isEqualNode(next) && !hasFormControl(next));
+}
+function insideSkipped(node, el, skipped) {
+  for (let c = node.parentElement.closest("templrx-component"); c && c !== el; c = c.parentElement.closest("templrx-component")) {
+    if (skipped.has(c.getAttribute("data-rx-id"))) return true;
+  }
+  return false;
 }
 function hasFormControl(node) {
   return node instanceof Element && (node.matches("input, textarea, select") || node.querySelector("input, textarea, select") !== null);

@@ -177,6 +177,21 @@ func Slot[K comparable](s SlotID[K]) templ.Component {
 	})
 }
 
+// Keyed renders the component c with a key. A component keeps its state by
+// its position among the components its parent renders; with a key it keeps
+// it by key instead, so that the state stays with its item when a list is
+// reordered, filtered, or added to:
+//
+//	for _, t := range todos {
+//		@templrx.Keyed(t.ID, TodoItem(t))
+//	}
+//
+// key must be unique among the components rendered by the same component. On
+// the server c renders as is.
+func Keyed[K comparable](key K, c templ.Component) templ.Component {
+	return c
+}
+
 // SlotKey identifies an element inside the slot s by key, so that Replace and
 // Remove can address it. Spread it on the element:
 //

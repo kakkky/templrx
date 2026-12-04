@@ -30,7 +30,7 @@ Everything here is open to change.
 - `NewSlot[K](id)` defines a slot once as a typed value shared by templ and handlers. `SlotKey(s, k)`
   turns a key into the element id `<slot id>-<k>`, so ids are never written by hand, keys are type
   checked, and ids from different slots cannot collide. `SlotKey` is deliberately not called `Key`:
-  keys for Go-rendered lists (child state identity) are a separate, still open topic.
+  keys for Go-rendered lists (child state identity) are `templrx.Keyed`, a separate concept.
 - Server updates: `Respond(w, r, updates...)` writes Turbo Streams (or redirects back to the
   referrer when the request does not come from Turbo). Updates are `Append` / `Prepend` (slot),
   `Replace` / `Remove` (element in a slot, by key), and `Rerender(component)` (new props for a
@@ -91,8 +91,9 @@ Everything here is open to change.
 - Turbo page-refresh morphs skip templrx roots (`turbo:before-morph-element` is cancelled) and the
   roots re-render themselves with the new props instead. That is how state survives a form round
   trip.
-- Nested browser components are rendered by their root; the root owns the event handler table.
-  Child state is identified by component name and call order within the parent (no keys yet).
+- Nested browser components render inside their root, and each can render again on its own when
+  only its state changed. Child state is identified by component name and call order within the
+  parent, or by key with `templrx.Keyed`.
 - A root component cannot take `func` props or children from the server (there is nothing to
   serialize). Inside another browser component, both work.
 - `templ.Attributes` is a JS `Map`; Go maps in general are JS `Map`s, decoded from JSON props by a
@@ -141,5 +142,5 @@ page refresh syncing slot contents while keeping the filter.
 - `_templ.go` positions (not `.templ` positions) in compiler errors.
 - Strings are JS strings: `len` returns UTF-8 bytes but indexing and slicing use UTF-16 units.
 - Struct copies are shallow; `append`/slicing copy instead of sharing backing arrays.
-- No keys for lists; no goroutines, channels, type switches.
+- No goroutines, channels, type switches.
 - The single bundle includes Turbo (~118 KB minified in the example).

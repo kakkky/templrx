@@ -2,6 +2,7 @@
 // and the OnXxx event handlers are compiled to calls into the core ("templrx")
 // directly.
 
+import { keyed } from "templrx";
 import { EscapeString } from "templrx:shim/templ";
 
 export const NewSlot = (id) => ({ id });
@@ -13,3 +14,5 @@ export const Slot = (s) => ({
 });
 
 export const SlotKey = (s, key) => new Map([["id", `${s.id}-${key}`]]);
+
+export const Keyed = keyed;
