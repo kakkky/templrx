@@ -6202,7 +6202,7 @@ var progress_ring_default = defineExternal((host, props, { onUpdate }) => {
   onUpdate(draw);
 });
 
-// templrx:templrx:components
+// assets/dist/templrx.components.gen.js
 function components$DeleteButton(id) {
   return Component("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.DeleteButton", [id], GeneratedTemplate(((templ_7745c5c3_Input) => {
     let templ_7745c5c3_Err = null;
@@ -6855,8 +6855,6 @@ registerComponent("github.com/kakkky/templrx/examples/todo-app/presentation/view
 registerComponent("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.NewTodoForm", components$NewTodoForm, (p) => [p[0]]);
 registerComponent("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.TodoBoard", components$TodoBoard, (p) => [p[0]]);
 registerExternal("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.ProgressRing", progress_ring_default);
-
-// templrx:templrx:entry
 start2();
 /*!
 Turbo 8.0.23

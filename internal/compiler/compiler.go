@@ -49,6 +49,8 @@ type Param struct {
 
 // Output is the result of Compile.
 type Output struct {
+	// JS is an ES module that defines the compiled functions, registers the
+	// components and Externals, and starts the runtime.
 	JS         string
 	Components []Component
 	Externals  []External
@@ -152,6 +154,9 @@ func Compile(pkgs []*packages.Package, shims Shims) (*Output, error) {
 	for i, ext := range c.externals {
 		fmt.Fprintf(&js, "$rxcore.registerExternal(%q, $ext%d);\n", ext.Name, i)
 	}
+	// Start once everything above is registered; this module is the entry
+	// point of the bundle.
+	js.WriteString("\n$rxcore.start();\n")
 	out.JS = js.String()
 	return out, nil
 }

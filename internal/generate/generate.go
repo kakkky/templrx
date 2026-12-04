@@ -23,8 +23,9 @@ import (
 )
 
 const (
-	bundleName = "templrx.gen.js"
-	typesName  = "templrx.gen.d.ts"
+	bundleName     = "templrx.gen.js"
+	typesName      = "templrx.gen.d.ts"
+	componentsName = "templrx.components.gen.js"
 )
 
 type Options struct {
@@ -94,7 +95,16 @@ func Run(opts Options) (*Result, error) {
 		}
 	}
 
-	js, err := bundle.Build(bundle.Options{ModuleRoot: root, ComponentsJS: compiled.JS, Minify: opts.Minify})
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		return nil, err
+	}
+	// The compiled components are written to a file so they can be read and
+	// debugged; the bundle starts from it.
+	componentsPath := filepath.Join(out, componentsName)
+	if err := writeIfChanged(componentsPath, []byte(compiled.JS)); err != nil {
+		return nil, err
+	}
+	js, err := bundle.Build(bundle.Options{ModuleRoot: root, Entry: componentsPath, Minify: opts.Minify})
 	if err != nil {
 		return nil, err
 	}
@@ -103,9 +113,6 @@ func Run(opts Options) (*Result, error) {
 		return nil, err
 	}
 
-	if err := os.MkdirAll(out, 0o755); err != nil {
-		return nil, err
-	}
 	res.BundlePath = filepath.Join(out, bundleName)
 	res.BundleSize = len(js)
 	if err := writeIfChanged(res.BundlePath, js); err != nil {

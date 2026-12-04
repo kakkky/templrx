@@ -1,5 +1,10 @@
 // Package bundle bundles the compiled components, the browser runtime, Turbo,
 // and the TypeScript of Externals into a single ES module with esbuild.
+//
+// The entry point is the compiled components file written by `templrx
+// generate`. Imports starting with "templrx" are resolved here: the runtime,
+// shims, and Turbo come from the binary (package jsruntime), and
+// "templrx-src:" paths point to the TypeScript of Externals in the module.
 package bundle
 
 import (
@@ -14,18 +19,16 @@ import (
 )
 
 const (
-	namespace  = "templrx"
-	entry      = "templrx:entry"
-	components = "templrx:components"
-	types      = "templrx:types"
-	srcPrefix  = "templrx-src:"
+	namespace = "templrx"
+	types     = "templrx:types"
+	srcPrefix = "templrx-src:"
 )
 
 type Options struct {
 	ModuleRoot string
-	// ComponentsJS is the output of the compiler.
-	ComponentsJS string
-	Minify       bool
+	// Entry is the path of the compiled components file.
+	Entry  string
+	Minify bool
 }
 
 // Build returns the bundled JS.
@@ -42,12 +45,8 @@ func Build(opts Options) ([]byte, error) {
 			b.OnLoad(api.OnLoadOptions{Filter: `.*`, Namespace: namespace}, func(args api.OnLoadArgs) (api.OnLoadResult, error) {
 				var contents string
 				switch args.Path {
-				case entry:
-					contents = fmt.Sprintf("import %q;\nimport { start } from %q;\nstart();\n", components, jsruntime.Core)
-				case components:
-					contents = opts.ComponentsJS
 				case types:
-					contents = ""
+					contents = "" // type-only imports; erased by esbuild anyway
 				default:
 					src, ok := jsruntime.Load(args.Path)
 					if !ok {
@@ -61,7 +60,7 @@ func Build(opts Options) ([]byte, error) {
 	}
 
 	result := api.Build(api.BuildOptions{
-		EntryPoints:       []string{entry},
+		EntryPoints:       []string{opts.Entry},
 		Bundle:            true,
 		Format:            api.FormatESModule,
 		Target:            api.ES2020,
