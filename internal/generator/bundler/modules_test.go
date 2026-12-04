@@ -7,7 +7,7 @@ func TestShimsModule(t *testing.T) {
 	if !ok {
 		t.Fatal("templrx shim missing")
 	}
-	for _, name := range []string{"OnClick", "NewSlot", "Slot", "SlotKey"} {
+	for _, name := range []string{"NewSlot", "Slot", "SlotKey"} {
 		if !exports[name] {
 			t.Errorf("%s must be available in browser components", name)
 		}

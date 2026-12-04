@@ -641,7 +641,13 @@ func (fc *funcCompiler) assign(s *ast.AssignStmt) {
 				return
 			}
 		case *ast.TypeAssertExpr:
-			fc.c.errorf(r.Pos(), "type assertions are not supported in browser components yet")
+			js, ok := fc.webAPIAssertion(r, true)
+			if !ok {
+				fc.c.errorf(r.Pos(), "type assertions are only supported to webapi interfaces in browser components")
+				return
+			}
+			fc.declare(decls)
+			fc.line("[%s] = %s;", strings.Join(lhs, ", "), js)
 			return
 		case *ast.UnaryExpr:
 			if r.Op == token.ARROW {

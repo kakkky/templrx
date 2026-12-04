@@ -36,17 +36,27 @@ navigation and reloads in the same tab and starts from `initial` in a new tab.
 
 ## Events
 
-Spread a binder into the element's attributes:
+Spread an event handler into the element's attributes:
 
 ```templ
-<input { templrx.OnInput(func(e webapi.InputEvent) { q = e.Value() })... }/>
+<input { templrx.OnInput(func(e webapi.InputEvent) { q = e.Target().(webapi.HTMLInputElement).Value() })... }/>
 <form { templrx.OnSubmit(func() { title = "" })... }>
+<li { templrx.OnPointerDown(func(e webapi.PointerEvent) { e.PreventDefault() })... }>
 ```
 
-Binders: `OnClick`, `OnDblClick`, `OnInput`, `OnChange`, `OnSubmit`, `OnKeyDown`, `OnKeyUp`,
-`OnFocus`, `OnBlur`. Each takes `func()` or a func receiving the typed event from
-`github.com/kakkky/templrx/webapi` (`MouseEvent`, `InputEvent`, `KeyboardEvent`, `FocusEvent`,
-`SubmitEvent`). Call `e.PreventDefault()` inside the handler.
+There is one handler per DOM event that fires at elements (`OnClick`, `OnInput`, `OnKeyDown`,
+`OnPointerDown`, `OnFocus`, `OnDragStart`, ...), generated from the web platform's data. Each takes
+`func()` or a func receiving the event type of that event from `github.com/kakkky/templrx/webapi`
+(`OnClick` gets a `webapi.PointerEvent`, `OnKeyDown` a `webapi.KeyboardEvent`, ...).
+
+`webapi` mirrors the browser:
+
+- Attributes are methods: `e.Key()`, `e.ClientX()`; writable ones also have `SetXxx(v)`.
+- Methods keep their names: `e.PreventDefault()`, `e.StopPropagation()`.
+- Read the element through a type assertion: `e.Target().(webapi.HTMLInputElement).Value()`, or
+  `el, ok := e.Target().(webapi.HTMLButtonElement)`. The assertion checks the browser object's
+  type.
+- Nullable strings and numbers read as `""` / `0`.
 
 After a handler runs the component re-renders, even if no state changed. Re-renders happen right
 after the event finishes dispatching, so a form submission still sends the values from before a

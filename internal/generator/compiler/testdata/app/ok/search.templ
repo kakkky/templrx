@@ -1,0 +1,18 @@
+package ok
+
+import (
+	"github.com/kakkky/templrx"
+	"github.com/kakkky/templrx/webapi"
+)
+
+templ Search() {
+	{{ q := templrx.State("") }}
+	<input value={ q } { templrx.OnInput(func(e webapi.InputEvent) { q = e.Target().(webapi.HTMLInputElement).Value() })... }/>
+	<button { templrx.OnPointerDown(func(e webapi.PointerEvent) { disable(e.Target()); e.PreventDefault() })... }>go</button>
+}
+
+func disable(t webapi.EventTarget) {
+	if b, ok := t.(webapi.HTMLButtonElement); ok {
+		b.SetDisabled(true)
+	}
+}

@@ -45,7 +45,10 @@ func (fc *funcCompiler) expr(e ast.Expr) string {
 	case *ast.KeyValueExpr:
 		fc.c.errorf(e.Pos(), "unexpected key-value expression")
 	case *ast.TypeAssertExpr:
-		fc.c.errorf(e.Pos(), "type assertions are not supported in browser components yet")
+		if js, ok := fc.webAPIAssertion(e, false); ok {
+			return js
+		}
+		fc.c.errorf(e.Pos(), "type assertions are only supported to webapi interfaces in browser components")
 	default:
 		fc.c.errorf(e.Pos(), "unsupported expression %T", e)
 	}
@@ -321,6 +324,10 @@ func (fc *funcCompiler) selector(e *ast.SelectorExpr) string {
 	case types.MethodVal:
 		recv := fc.fieldPath(x, sel.Recv(), sel.Index()[:len(sel.Index())-1])
 		method := sel.Obj().(*types.Func)
+		if isWebAPI(method) {
+			fc.c.errorf(e.Pos(), "webapi methods must be called, not used as values")
+			return "undefined"
+		}
 		if fc.isStaticMethod(method) {
 			return fmt.Sprintf("((...$a) => %s(%s, ...$a))", fc.c.declName(method), recv)
 		}
@@ -427,6 +434,9 @@ func (fc *funcCompiler) call(e *ast.CallExpr) string {
 		if id, ok := sel.X.(*ast.Ident); ok {
 			if _, ok := fc.info.Uses[id].(*types.PkgName); ok {
 				obj := fc.info.Uses[sel.Sel]
+				if js, ok := fc.eventHandlerCall(e, obj); ok {
+					return js
+				}
 				callee := fc.pkgObject(obj, sel.Pos())
 				if fc.c.isModule(obj.Pkg()) {
 					return fmt.Sprintf("%s(%s)", callee, fc.goArgs(e, sig))
@@ -437,6 +447,9 @@ func (fc *funcCompiler) call(e *ast.CallExpr) string {
 		if s := fc.info.Selections[sel]; s != nil && s.Kind() == types.MethodVal {
 			method := s.Obj().(*types.Func)
 			recv := fc.fieldPath(fc.expr(sel.X), s.Recv(), s.Index()[:len(s.Index())-1])
+			if isWebAPI(method) {
+				return fc.webAPICall(e, recv, method)
+			}
 			if fc.isStaticMethod(method) {
 				args := fc.goArgs(e, sig)
 				if args != "" {

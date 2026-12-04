@@ -10,7 +10,6 @@ import { morphChildren } from "templrx:turbo";
 import { ClearChildren, EscapeString, GetChildren } from "templrx:shim/templ";
 import { equal } from "templrx:builtin";
 
-const EVENTS = ["click", "dblclick", "input", "change", "submit", "keydown", "keyup", "focusin", "focusout"];
 
 const components = new Map(); // name -> { fn, decode }
 const externalSetups = new Map(); // name -> setup
@@ -180,9 +179,12 @@ function writePersisted(s) {
 	}
 }
 
+// eventAttrs registers a handler for the current render. Compiled code calls it
+// for templrx.OnClick and the other generated event handlers.
 export function eventAttrs(type, handler) {
 	if (rendering === null) return new Map();
 	const id = rendering.handlers.push(handler) - 1;
+	rendering.eventTypes.add(type);
 	return new Map([[`data-rx-on-${type}`, String(id)]]);
 }
 
@@ -244,8 +246,23 @@ class Root {
 		this.scheduled = false;
 		this.alive = true;
 		this.setProps(el.getAttribute("data-props"));
-		this.listener = (e) => this.dispatch(e);
-		for (const type of EVENTS) el.addEventListener(type, this.listener);
+		// Events that bubble are handled on the way up, after listeners inside
+		// (e.g. an External's), as before. Events that do not bubble (focus,
+		// mouseenter, ...) never reach the root that way, so they are caught
+		// in the capture phase.
+		this.onBubble = (e) => e.bubbles && this.dispatch(e);
+		this.onCapture = (e) => !e.bubbles && this.dispatch(e);
+		this.listening = new Set();
+	}
+
+	// listen starts receiving an event type once a handler for it is rendered.
+	listen(types) {
+		for (const type of types) {
+			if (this.listening.has(type)) continue;
+			this.listening.add(type);
+			this.el.addEventListener(type, this.onBubble);
+			this.el.addEventListener(type, this.onCapture, true);
+		}
 	}
 
 	setProps(json) {
@@ -254,7 +271,10 @@ class Root {
 
 	destroy() {
 		this.alive = false;
-		for (const type of EVENTS) this.el.removeEventListener(type, this.listener);
+		for (const type of this.listening) {
+			this.el.removeEventListener(type, this.onBubble);
+			this.el.removeEventListener(type, this.onCapture, true);
+		}
 	}
 
 	// Renders are batched into a macrotask, after the current event has
@@ -272,7 +292,7 @@ class Root {
 	render() {
 		const buf = new Buffer();
 		const prev = rendering;
-		rendering = { root: this, stack: [], handlers: [], externals: [], persisted: new Set() };
+		rendering = { root: this, stack: [], handlers: [], externals: [], persisted: new Set(), eventTypes: new Set() };
 		const r = rendering;
 		let err;
 		try {
@@ -286,6 +306,7 @@ class Root {
 		}
 		this.handlers = r.handlers;
 		this.externalProps = r.externals;
+		this.listen(r.eventTypes);
 		// Saving after each render also catches in-place mutations
 		// (e.g. items[i].Done = true) that bypass the State setter.
 		for (const s of r.persisted) writePersisted(s);
@@ -299,19 +320,20 @@ class Root {
 		const target = e.target instanceof Element ? e.target : e.target?.parentElement;
 		if (target?.closest("templrx-slot, templrx-component[data-props]") !== this.el) return;
 		const attr = `data-rx-on-${e.type}`;
-		let stopped = false;
-		const event = wrapEvent(e, () => (stopped = true));
 		let handled = false;
+		// Handlers receive the browser's event as is; webapi methods compile
+		// to plain property reads and method calls on it. Events that bubble
+		// reach the handlers on the way up to the root, like in the DOM.
 		for (let node = e.target; node; node = node.parentNode) {
 			if (node.nodeType === Node.ELEMENT_NODE && node.hasAttribute(attr)) {
 				const handler = this.handlers[Number(node.getAttribute(attr))];
 				if (handler) {
-					handler(event);
+					handler(e);
 					handled = true;
 				}
-				if (stopped) break;
+				if (e.cancelBubble) break;
 			}
-			if (node === this.el) break;
+			if (!e.bubbles || node === this.el) break;
 		}
 		// Re-render even if no state changed, so the DOM is realigned with
 		// Go state (e.g. after a library moved elements).
@@ -374,27 +396,6 @@ function keepExternalContents(current, next) {
 	return true;
 }
 
-function wrapEvent(e, onStop) {
-	const t = e.target;
-	return {
-		PreventDefault: () => e.preventDefault(),
-		StopPropagation: () => {
-			e.stopPropagation();
-			onStop();
-		},
-		Type: () => e.type,
-		Value: () => (t && "value" in t ? String(t.value) : ""),
-		Checked: () => Boolean(t && t.checked),
-		Key: () => e.key ?? "",
-		Code: () => e.code ?? "",
-		ClientX: () => e.clientX ?? 0,
-		ClientY: () => e.clientY ?? 0,
-		ShiftKey: () => Boolean(e.shiftKey),
-		AltKey: () => Boolean(e.altKey),
-		CtrlKey: () => Boolean(e.ctrlKey),
-		MetaKey: () => Boolean(e.metaKey),
-	};
-}
 
 function hydrate(el) {
 	const name = el.getAttribute("data-name");

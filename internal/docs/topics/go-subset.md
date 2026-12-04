@@ -19,10 +19,13 @@ package-level variables they read.
 Using anything else is a compile error with its position, e.g.
 `strings.Cut is not supported in browser components`.
 
+Methods of `webapi` interfaces are not compiled: they become the browser's property reads, property
+writes, and method calls. Type assertions to `webapi` interfaces check the browser object's type.
+
 ## Not supported yet
 
-Goroutines and channels, type switches and type assertions, `fallthrough`, `goto`, interfaces
-implemented by your own types, other packages.
+Goroutines and channels, type switches, type assertions other than to `webapi` interfaces,
+`fallthrough`, `goto`, interfaces implemented by your own types, other packages.
 
 ## Differences from Go
 

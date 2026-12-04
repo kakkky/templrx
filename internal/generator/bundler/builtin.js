@@ -114,3 +114,19 @@ export function panic(v) {
 export function newError(msg) {
 	return { Error: () => msg };
 }
+
+// x.(webapi.T): browser objects are checked against the constructor of the
+// same name. Interfaces a browser does not implement never match.
+function webAPIMatches(x, name) {
+	const ctor = globalThis[name];
+	return typeof ctor === "function" && x instanceof ctor;
+}
+
+export function webAPIAssert(x, name) {
+	if (!webAPIMatches(x, name)) panic(`interface conversion: value is not webapi.${name}`);
+	return x;
+}
+
+export function webAPIIs(x, name) {
+	return webAPIMatches(x, name) ? [x, true] : [null, false];
+}

@@ -57,7 +57,7 @@ func TestCompile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Components) != 1 || out.Components[0].Name != "example.com/app/ok.Counter" {
+	if len(out.Components) != 2 || out.Components[0].Name != "example.com/app/ok.Counter" {
 		t.Fatalf("components = %+v", out.Components)
 	}
 	for _, want := range []string{
@@ -70,6 +70,12 @@ func TestCompile(t *testing.T) {
 		"new Map(Object.entries(x)",                                                      // map props are decoded
 		"const picked = $templrx.persist(() => tags, (x) => x == null ? null : new Map(", // persisted maps are decoded from storage
 		"\n$templrx.defineElements();\n",                                                 // the module is the bundle entry
+		`$templrx.eventAttrs("input", ((e) =>`,                                           // generated event handlers
+		`q.value = $b.webAPIAssert(e.target, "HTMLInputElement").value;`,                 // webapi getters and type assertions
+		`$templrx.eventAttrs("pointerdown", ((e$1) =>`,                                   // parameters get unique JS names
+		`e$1.preventDefault();`,                                                          // webapi methods
+		`[b, ok] = $b.webAPIIs(t, "HTMLButtonElement");`,                                 // comma-ok assertions
+		`(b.disabled = true);`,                                                           // webapi setters
 	} {
 		if !strings.Contains(out.JS, want) {
 			t.Errorf("output does not contain %q\n%s", want, out.JS)
