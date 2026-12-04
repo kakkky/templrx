@@ -196,6 +196,11 @@ func load(root string) ([]*packages.Package, error) {
 	if err != nil {
 		return nil, err
 	}
+	// go/packages reports some module problems (e.g. "updates to go.mod
+	// needed") as an empty result instead of an error.
+	if len(pkgs) == 0 {
+		return nil, fmt.Errorf("no Go packages could be loaded from %s; check that `go build ./...` works there (e.g. run `go mod tidy`)", root)
+	}
 	var errs []error
 	for _, p := range pkgs {
 		for _, e := range p.Errors {

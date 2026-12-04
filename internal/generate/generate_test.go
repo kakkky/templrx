@@ -41,3 +41,31 @@ func TestScaffoldExternal(t *testing.T) {
 		t.Errorf("existing file was overwritten: %q", b)
 	}
 }
+
+func TestLoadFailsWhenNothingLoads(t *testing.T) {
+	repo, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum, err := os.ReadFile(filepath.Join(repo, "go.sum"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// templ is only an indirect dependency here, so the go command wants
+	// go.mod updated, and go/packages returns no packages and no error.
+	root := t.TempDir()
+	files := map[string]string{
+		"go.mod":  "module example.com/broken\n\ngo 1.26.0\n\nrequire github.com/kakkky/templrx v0.0.0\n\nreplace github.com/kakkky/templrx => " + repo + "\n",
+		"go.sum":  string(sum),
+		"main.go": "package main\n\nimport _ \"github.com/a-h/templ\"\n\nfunc main() {}\n",
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err = load(root)
+	if err == nil || !strings.Contains(err.Error(), "no Go packages could be loaded") {
+		t.Fatalf("err = %v", err)
+	}
+}
