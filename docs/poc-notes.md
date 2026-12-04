@@ -5,14 +5,14 @@ Everything here is open to change.
 
 ## Package layout
 
-- Public: `templrx` (State, Persist, On*, External, Head), `templrx/dom` (event types),
-  `templrx/runtime`, `cmd/templrx`.
+- Public: `templrx` (the whole user API in `templrx.go`), `templrx/webapi` (browser APIs; event
+  types for now), `templrx/runtime`, `cmd/templrx` (entry point only).
 - `templrx/runtime` is public only because code generated into the user's module calls it and
   cannot import `internal/` (same reason as `github.com/a-h/templ/runtime`). It is documented as
   not for direct use.
-- Everything else is `internal/`: `rewrite` (injects into `_templ.go`), `compiler` (Go → JS),
-  `jsruntime` (embedded JS runtime, shims, vendored Turbo), `bundle` (esbuild), `tsgen`,
-  `generate` (orchestration).
+- Everything else is `internal/`: `command` (CLI and orchestration), `toolchain` (runs templ and
+  go), `generator` (instrument, compile, bundle, d.ts; with `compiler/` and `bundler/`), `docs`.
+  See `docs/architecture.md`.
 
 ## hotwire-go
 
@@ -56,8 +56,8 @@ Everything here is open to change.
 
 - `State` is a generic function `func State[T any](initial T) T`, not a type alias. A type alias
   and a function cannot share the name `State`, and the alias was not needed for the call syntax.
-- Event binders take either `func()` or `func(dom.XxxEvent)` via a union constraint
-  (`F func() | func(dom.MouseEvent)`), answering the open question about argument-less handlers.
+- Event binders take either `func()` or `func(webapi.XxxEvent)` via a union constraint
+  (`F func() | func(webapi.MouseEvent)`), answering the open question about argument-less handlers.
 - State is not serialized into the HTML. The initial value is re-evaluated in the browser from the
   serialized props, which gives the same result as on the server.
 - `Persist` matches the usual meaning of "persist": the value is stored in `sessionStorage`, so it

@@ -95,7 +95,7 @@ templ NewTodoForm(maxLength int) {
 	{{ title := templrx.State("") }}
 	{{ length := utf8.RuneCountInString(title) }}
 	<form method="post" action="/todos" { templrx.OnSubmit(func() { title = "" })... }>
-		<input name="title" value={ title } { templrx.OnInput(func(e dom.InputEvent) { title = e.Value() })... }/>
+		<input name="title" value={ title } { templrx.OnInput(func(e webapi.InputEvent) { title = e.Value() })... }/>
 		<span>{ strconv.Itoa(length) }/{ strconv.Itoa(maxLength) }</span>
 		<button disabled?={ strings.TrimSpace(title) == "" }>Add</button>
 	</form>
@@ -110,7 +110,7 @@ templ NewTodoForm(maxLength int) {
   time).
 - **Events**: `OnClick`, `OnDblClick`, `OnInput`, `OnChange`, `OnSubmit`, `OnKeyDown`, `OnKeyUp`,
   `OnFocus`, `OnBlur`. Handlers are `func()` or take a typed event from package
-  [`dom`](./dom). After a handler runs, the component re-renders even if no state changed, so the
+  [`webapi`](./webapi). After a handler runs, the component re-renders even if no state changed, so the
   DOM always reflects Go state.
 - Plain Go helpers and plain templ components used by a browser component are compiled too.
 
@@ -241,7 +241,7 @@ export default defineExternal<Sortable>((host, props, { onUpdate, onUnmount }) =
 ### CLI
 
 ```
-templrx generate [--out DIR] [--minify] [DIR]   rewrite *_templ.go, compile, bundle, generate TS types
+templrx generate [--out DIR] [--minify] [DIR]   instrument *_templ.go, compile, bundle, generate TS types
 templrx build [--out DIR] [-- GO_BUILD_ARGS]    templ generate → templrx generate --minify → go build
 templrx dev [--out DIR] PACKAGE                 watch .templ/.go/.ts, regenerate, restart the server
 templrx docs list | show TOPIC                  built-in documentation
@@ -302,8 +302,10 @@ make run
 
 ## Status and roadmap
 
-This is a PoC. See [docs/brainstorm.md](./docs/brainstorm.md) for the design direction and
-[docs/poc-notes.md](./docs/poc-notes.md) for the decisions made while building the PoC.
+This is a PoC. See [docs/brainstorm.md](./docs/brainstorm.md) for the design direction,
+[docs/poc-notes.md](./docs/poc-notes.md) for the decisions made while building the PoC, and
+[docs/architecture.md](./docs/architecture.md) for the repository layout and where to start
+reading.
 
 Next up: keys for lists, goroutines (structured to the component lifetime), event functions
 generated from WebIDL, typed browser API bindings, and browser reload in `templrx dev`.
