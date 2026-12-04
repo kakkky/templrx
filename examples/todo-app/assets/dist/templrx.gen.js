@@ -6209,6 +6209,7 @@ function setValues(el, last, parts) {
   }
   if (changed.length === 0) return true;
   last.markup ?? (last.markup = readMarkup(old));
+  last.markup.scanTo(changed[changed.length - 1]);
   const targets = /* @__PURE__ */ new Set();
   for (const i of changed) {
     const hole = last.markup.holes[i];
@@ -6231,32 +6232,36 @@ function splice(el, last, parts) {
   const from = m.offset(p, 0);
   const to = m.offset(old.length - q, 0);
   const delta = parts.reduce((a, x) => a + x.length, 0) - m.length;
+  m.scanTo(old.length - q - 1);
   let box = m.root;
-  for (; ; ) {
-    const c = box.children.find((c2) => c2.kind === "element" && c2.tagEnd <= from && c2.closeStart >= to && c2.closeStart !== Infinity);
-    if (!c) break;
-    box = c;
+  for (const node of m.open()) {
+    if (node.tagEnd > from) break;
+    box = node;
   }
+  while (!m.done() && box.closeStart === Infinity && !(box.children.at(-1)?.startAbs >= to)) m.scanTo(m.next());
   const boxNode = box === m.root ? el : nodeOf(el, box);
-  if (!(boxNode instanceof Element) || boxNode.childNodes.length !== box.children.length) return false;
+  if (!(boxNode instanceof Element)) return false;
   let i = box.children.findIndex((c) => c.endAbs > from);
   if (i === -1) i = box.children.length;
   let j = i;
   while (j < box.children.length && box.children[j].startAbs < to) j++;
+  if (j > i && box.children[j - 1].endAbs === Infinity) return false;
   const lo = i < j ? Math.min(from, box.children[i].startAbs) : from;
   const hi = i < j ? Math.max(to, box.children[j - 1].endAbs) : to;
   const html = parts.join("").slice(lo, hi + delta);
   if (html.includes("data-rx-skip")) return false;
-  const oldNodes = [...boxNode.childNodes].slice(i, j);
-  for (let k = 0; k < oldNodes.length; k++) {
-    const want = box.children[i + k];
-    const got = oldNodes[k];
-    if (want.kind === "element" ? !(got instanceof Element) || got.localName.toLowerCase() !== want.name : want.kind === "text" ? !(got instanceof Text) : !(got instanceof Comment)) return false;
-  }
+  const childNodes = boxNode.childNodes;
+  for (let k = Math.max(0, i - 1); k < j; k++) if (!sameKind(childNodes[k], box.children[k])) return false;
+  const oldNodes = [...childNodes].slice(i, j);
   const template = document.createElement("template");
   template.innerHTML = html;
   reconcile(boxNode, oldNodes, [...template.content.childNodes], boxNode.childNodes[j] ?? null);
   return true;
+}
+function sameKind(node, want) {
+  if (!node) return false;
+  if (want.kind === "element") return node instanceof Element && node.localName.toLowerCase() === want.name;
+  return want.kind === "text" ? node instanceof Text : node instanceof Comment;
 }
 function reconcile(parent, oldNodes, newNodes, after) {
   const same = (a2, b2) => a2.isEqualNode(b2) && !hasFormControl(b2);
@@ -6359,7 +6364,7 @@ function readMarkup(parts) {
     add(run);
     run = null;
   };
-  for (let i = 0; i < parts.length; i++) {
+  const step = (i) => {
     const s = parts[i];
     const startState = state2;
     const startTag = tag;
@@ -6481,12 +6486,27 @@ function readMarkup(parts) {
         }
       }
     }
-    if (i % 2 === 0) continue;
+    if (i % 2 === 0) return;
     if (startState === "text" && state2 === "text" && !sawTag && run !== null) holes[i] = run;
     else if ((startState === "attr" || startState === "dq" || startState === "sq") && startTag !== null && startTag === tag) holes[i] = startTag;
-  }
-  endRun([parts.length - 1, Infinity]);
-  return { holes, root, offset, length: sums[parts.length] };
+  };
+  let next = 0;
+  return {
+    holes,
+    root,
+    offset,
+    length: sums[parts.length],
+    // scanTo reads up to and including part limit, and on to the end of
+    // the text or tag it is in, so that the nodes read so far are complete.
+    scanTo(limit) {
+      while ((next <= limit || run !== null || state2 !== "text") && next < parts.length) step(next++);
+      if (next === parts.length && run !== null) endRun([parts.length - 1, Infinity]);
+    },
+    next: () => next,
+    done: () => next === parts.length,
+    // open returns the elements open where reading stopped, outermost first.
+    open: () => stack.slice(1).map((f) => f.node)
+  };
 }
 function textTarget(run) {
   return {

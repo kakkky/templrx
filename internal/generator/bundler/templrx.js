@@ -656,6 +656,7 @@ function setValues(el, last, parts) {
 	}
 	if (changed.length === 0) return true;
 	last.markup ??= readMarkup(old);
+	last.markup.scanTo(changed[changed.length - 1]);
 	const targets = new Set();
 	for (const i of changed) {
 		const hole = last.markup.holes[i];
@@ -686,35 +687,45 @@ function splice(el, last, parts) {
 	const to = m.offset(old.length - q, 0); // where they agree again, in old
 	const delta = parts.reduce((a, x) => a + x.length, 0) - m.length;
 
-	// The innermost element whose contents hold [from, to).
+	// The last render is read only as far as needed. The innermost element
+	// open at both from and to holds the range.
+	m.scanTo(old.length - q - 1);
 	let box = m.root;
-	for (;;) {
-		const c = box.children.find((c) => c.kind === "element" && c.tagEnd <= from && c.closeStart >= to && c.closeStart !== Infinity);
-		if (!c) break;
-		box = c;
+	for (const node of m.open()) {
+		if (node.tagEnd > from) break;
+		box = node;
 	}
+	// Read on until the children of box that overlap the range are complete:
+	// a child starts after the range, or box ends.
+	while (!m.done() && box.closeStart === Infinity && !(box.children.at(-1)?.startAbs >= to)) m.scanTo(m.next());
 	const boxNode = box === m.root ? el : nodeOf(el, box);
-	if (!(boxNode instanceof Element) || boxNode.childNodes.length !== box.children.length) return false;
+	if (!(boxNode instanceof Element)) return false;
 	// Its children that overlap [from, to), or the position to insert at.
 	let i = box.children.findIndex((c) => c.endAbs > from);
 	if (i === -1) i = box.children.length;
 	let j = i;
 	while (j < box.children.length && box.children[j].startAbs < to) j++;
+	if (j > i && box.children[j - 1].endAbs === Infinity) return false;
 	const lo = i < j ? Math.min(from, box.children[i].startAbs) : from;
 	const hi = i < j ? Math.max(to, box.children[j - 1].endAbs) : to;
 	const html = parts.join("").slice(lo, hi + delta);
 	if (html.includes("data-rx-skip")) return false;
 
-	const oldNodes = [...boxNode.childNodes].slice(i, j);
-	for (let k = 0; k < oldNodes.length; k++) {
-		const want = box.children[i + k];
-		const got = oldNodes[k];
-		if (want.kind === "element" ? !(got instanceof Element) || got.localName.toLowerCase() !== want.name : want.kind === "text" ? !(got instanceof Text) : !(got instanceof Comment)) return false;
-	}
+	// The DOM must be where the last render put it: check the replaced nodes
+	// and the one before them.
+	const childNodes = boxNode.childNodes;
+	for (let k = Math.max(0, i - 1); k < j; k++) if (!sameKind(childNodes[k], box.children[k])) return false;
+	const oldNodes = [...childNodes].slice(i, j);
 	const template = document.createElement("template");
 	template.innerHTML = html;
 	reconcile(boxNode, oldNodes, [...template.content.childNodes], boxNode.childNodes[j] ?? null);
 	return true;
+}
+
+function sameKind(node, want) {
+	if (!node) return false;
+	if (want.kind === "element") return node instanceof Element && node.localName.toLowerCase() === want.name;
+	return want.kind === "text" ? node instanceof Text : node instanceof Comment;
 }
 
 // reconcile makes oldNodes (children of parent, before after) into newNodes,
@@ -805,10 +816,11 @@ const voidElements = new Set(["area", "base", "br", "col", "embed", "hr", "img",
 const rawTextElements = new Set(["script", "style", "textarea", "title"]);
 const formControls = new Set(["input", "textarea", "select", "option"]);
 
-// readMarkup reads parts (a render) as the browser parses HTML. It returns the
-// tree of nodes with their offsets in the joined parts, and for each dynamic
-// part (holes) the text node or element whose start tag it is in, or null if
-// it is in neither alone. Nodes are found in the DOM (and checked) when used.
+// readMarkup reads parts (a render) as the browser parses HTML, as far as
+// scanTo asks. It gives the tree of nodes with their offsets in the joined
+// parts, and for each dynamic part (holes) the text node or element whose
+// start tag it is in, or null if it is in neither alone. Nodes are found in
+// the DOM (and checked) when used.
 function readMarkup(parts) {
 	const sums = new Array(parts.length + 1);
 	sums[0] = 0;
@@ -840,7 +852,7 @@ function readMarkup(parts) {
 		run = null;
 	};
 
-	for (let i = 0; i < parts.length; i++) {
+	const step = (i) => {
 		const s = parts[i];
 		const startState = state;
 		const startTag = tag;
@@ -962,14 +974,30 @@ function readMarkup(parts) {
 				}
 			}
 		}
-		if (i % 2 === 0) continue;
+		if (i % 2 === 0) return;
 		// A dynamic part maps to a text node if it stays inside one, and to an
 		// element if it stays inside its start tag.
 		if (startState === "text" && state === "text" && !sawTag && run !== null) holes[i] = run;
 		else if ((startState === "attr" || startState === "dq" || startState === "sq") && startTag !== null && startTag === tag) holes[i] = startTag;
-	}
-	endRun([parts.length - 1, Infinity]);
-	return { holes, root, offset, length: sums[parts.length] };
+	};
+
+	let next = 0; // the next part to read
+	return {
+		holes,
+		root,
+		offset,
+		length: sums[parts.length],
+		// scanTo reads up to and including part limit, and on to the end of
+		// the text or tag it is in, so that the nodes read so far are complete.
+		scanTo(limit) {
+			while ((next <= limit || run !== null || state !== "text") && next < parts.length) step(next++);
+			if (next === parts.length && run !== null) endRun([parts.length - 1, Infinity]);
+		},
+		next: () => next,
+		done: () => next === parts.length,
+		// open returns the elements open where reading stopped, outermost first.
+		open: () => stack.slice(1).map((f) => f.node),
+	};
 }
 
 function textTarget(run) {
