@@ -75,6 +75,13 @@ func Run(opts Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	// If something (e.g. a templ watcher) rewrote *_templ.go while we were
+	// loading, the bundle would silently miss components.
+	if stale, err := rewriteAll(root, modPath); err != nil {
+		return nil, err
+	} else if len(stale) > 0 {
+		return nil, fmt.Errorf("%s changed while templrx generate was running; run it again", strings.Join(stale, ", "))
+	}
 	res.Components = len(compiled.Components)
 	res.Externals = len(compiled.Externals)
 
