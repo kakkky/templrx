@@ -1,7 +1,11 @@
 package view
 
-import "strconv"
-import "github.com/kakkky/templrx"
+import (
+	"strconv"
+
+	"github.com/kakkky/templrx"
+	"github.com/kakkky/templrx/webapi"
+)
 
 // SSRTable is plain server-rendered templ: no templrx.
 templ SSRTable(rows []Row) {
@@ -18,16 +22,15 @@ templ SSRTable(rows []Row) {
 	</table>
 }
 
-// SSRTableRx is the same markup as a templrx component: the server also
-// writes the props as JSON for hydration and the event handler attributes.
+// SSRTableRx is the same markup as a templrx component (the click handler is
+// what makes it one): the server also writes the props as JSON for hydration.
 templ SSRTableRx(rows []Row) {
-	{{ selected := templrx.State(0) }}
 	<table class="table">
 		<tbody>
 			for _, r := range rows {
-				<tr id={ "r" + strconv.Itoa(r.ID) } class={ templ.KV("danger", r.ID == selected) }>
+				<tr id={ "r" + strconv.Itoa(r.ID) }>
 					<td class="col-md-1">{ strconv.Itoa(r.ID) }</td>
-					<td class="col-md-4"><a class="lbl" { templrx.OnClick(func() { selected = r.ID })... }>{ r.Label }</a></td>
+					<td class="col-md-4"><a class="lbl" { templrx.OnClick(func(e webapi.PointerEvent) { e.PreventDefault() })... }>{ r.Label }</a></td>
 					<td class="col-md-1"><a class="remove">x</a></td>
 				</tr>
 			}
