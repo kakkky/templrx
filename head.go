@@ -5,6 +5,7 @@ import (
 	"io"
 
 	"github.com/a-h/templ"
+	"github.com/kakkky/hotwire-go/turbo"
 )
 
 // Head loads the templrx bundle. Put it inside <head> of your layout:
@@ -16,9 +17,14 @@ import (
 // src is the URL where templrx.gen.js is served.
 func Head(src string) templ.Component {
 	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
-		_, err := io.WriteString(w, `<meta name="turbo-refresh-method" content="morph">`+
-			`<meta name="turbo-refresh-scroll" content="preserve">`+
-			`<style>templrx-component,templrx-external{display:contents}</style>`+
+		// A redirect back to the same page is applied with morphing, so
+		// components on it keep their state.
+		for _, c := range []templ.Component{turbo.MetaRefreshMethodMorph(), turbo.MetaRefreshScrollPreserve()} {
+			if err := c.Render(ctx, w); err != nil {
+				return err
+			}
+		}
+		_, err := io.WriteString(w, `<style>templrx-component,templrx-external{display:contents}</style>`+
 			`<script type="module" src="`+templ.EscapeString(src)+`"></script>`)
 		return err
 	})

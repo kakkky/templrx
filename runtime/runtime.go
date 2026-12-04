@@ -21,27 +21,41 @@ type boundaryKey struct{}
 // hydrate it. Nested boundaries are rendered by their parent in the browser,
 // so they only write the name.
 func Boundary(name string, props []any, c templ.Component) templ.Component {
-	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
-		if ctx.Value(boundaryKey{}) != nil {
-			if _, err := io.WriteString(w, `<templrx-component data-name="`+html.EscapeString(name)+`">`); err != nil {
-				return err
-			}
-		} else {
-			encoded, err := encodeProps(props, false)
-			if err != nil {
-				return fmt.Errorf("templrx: props of %s: %w", name, err)
-			}
-			if _, err := io.WriteString(w, `<templrx-component data-name="`+html.EscapeString(name)+`" data-props="`+html.EscapeString(encoded)+`">`); err != nil {
-				return err
-			}
-			ctx = context.WithValue(ctx, boundaryKey{}, true)
-		}
-		if err := c.Render(ctx, w); err != nil {
+	return &boundary{name: name, props: props, inner: c}
+}
+
+type boundary struct {
+	name  string
+	props []any
+	inner templ.Component
+}
+
+// ComponentName returns the name the browser runtime knows the component by.
+// templrx.Hub uses it to address pushed components.
+func (b *boundary) ComponentName() string {
+	return b.name
+}
+
+func (b *boundary) Render(ctx context.Context, w io.Writer) error {
+	if ctx.Value(boundaryKey{}) != nil {
+		if _, err := io.WriteString(w, `<templrx-component data-name="`+html.EscapeString(b.name)+`">`); err != nil {
 			return err
 		}
-		_, err := io.WriteString(w, `</templrx-component>`)
+	} else {
+		encoded, err := encodeProps(b.props, false)
+		if err != nil {
+			return fmt.Errorf("templrx: props of %s: %w", b.name, err)
+		}
+		if _, err := io.WriteString(w, `<templrx-component data-name="`+html.EscapeString(b.name)+`" data-props="`+html.EscapeString(encoded)+`">`); err != nil {
+			return err
+		}
+		ctx = context.WithValue(ctx, boundaryKey{}, true)
+	}
+	if err := b.inner.Render(ctx, w); err != nil {
 		return err
-	})
+	}
+	_, err := io.WriteString(w, `</templrx-component>`)
+	return err
 }
 
 // External renders the box of a component implemented in TypeScript. Its
