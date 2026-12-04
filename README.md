@@ -255,7 +255,6 @@ Run `templrx <command> --help` for details, or `templrx docs show cli`.
 | --- | --- |
 | `*_templ.go` | templ's output, with hydration markers injected into browser components (idempotent) |
 | `templrx.gen.js` | one ES module: compiled components, the runtime, Turbo, and External TS |
-| `templrx.components.gen.js` | the compiled components before bundling (the bundle's entry point); for reading and debugging |
 | `templrx.gen.d.ts` | types for `"templrx"` and `"templrx:types"` |
 | `tsconfig.json` | created once at the module root if missing |
 | External `.ts` | a starting point, created only if the file declared by `templrx.External` is missing |

@@ -18,7 +18,6 @@ and writes the TS types. Writes:
 | --- | --- |
 | `*_templ.go` | rewritten in place; idempotent |
 | `DIR/templrx.gen.js` | one ES module; serve it as a static file |
-| `DIR/templrx.components.gen.js` | your components compiled to JS, before bundling; read it to debug. Not needed at runtime |
 | `DIR/templrx.gen.d.ts` | types for `"templrx"` and `"templrx:types"` |
 | `tsconfig.json` | created at the module root only if missing |
 | External `.ts` | starting point, only if the file is missing |

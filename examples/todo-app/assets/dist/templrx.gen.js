@@ -6202,7 +6202,7 @@ var progress_ring_default = defineExternal((host, props, { onUpdate }) => {
   onUpdate(draw);
 });
 
-// assets/dist/templrx.components.gen.js
+// templrx:templrx:components
 function components$DeleteButton(id) {
   return Component("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.DeleteButton", [id], GeneratedTemplate(((templ_7745c5c3_Input) => {
     let templ_7745c5c3_Err = null;
