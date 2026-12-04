@@ -20,20 +20,25 @@ have no client-side component model to run the table on.
 
 ## Summary
 
-- **Client updates: templrx is the slowest** — geometric mean 9.5× vanilla on "total" (React 3.5×,
-  Preact 2.9×, Vue 1.7×, Svelte 1.6×, Solid 1.3×).
-  - Close to the others where there is nothing to diff: create 1,000 rows (22.9 ms vs React 25.2),
-    create 10,000 rows (216.6 ms, faster than React's 325.1), clear (4.8 ms).
-  - Small updates on a 1,000-row component cost ~35–55 ms (select, swap, remove, partial update),
-    because the whole component is rendered and morphed (React 5–20 ms, Solid < 6 ms).
-  - Replacing all rows takes ~325 ms (others 18–28 ms): idiomorph matches the new rows in O(n²).
-- **Memory: among the lowest** — 2.98 MB with 1,000 rows (Solid 3.10, React 4.12). The DOM is the
-  state; there is no virtual DOM or per-node reactive graph.
-- **Bundle: mid-sized, ~26 KB brotli for a Counter** — less than half of React (57 KB), a bit more
-  than Vue (22 KB), 5–7× Preact/Solid. Most of it is the vendored Turbo; it grows slowly with the app
-  (+1.5 KB for the table app).
-- **SSR: 5.4× plain templ, +58 % HTML** for 1,000 rows (props as escaped JSON plus handler
-  attributes). Still faster than `html/template` and React SSR, on par with Preact, 4–9× slower than Vue/Svelte.
+- **Client updates: templrx is still the slowest, at 5.4× vanilla** (geometric mean of "total").
+  React is 3.5×, Preact 3.0×, Vue 1.7×, Svelte 1.6×, Solid 1.3×. Before the runtime changes
+  below, templrx was at 9.5×.
+  - Creating and replacing rows is on par with React and Preact: create 1,000 rows 23.2 ms
+    (React 25.2), replace all rows 22.9 ms (React 24.4). Creating 10,000 rows (214.5 ms) is
+    faster than React (322.2).
+  - A small change inside one large component still costs ~20–36 ms (select, swap, remove,
+    partial update), because the component renders all of its 1,000 rows again. React takes
+    5–19 ms and Solid under 2 ms.
+  - A change to a child component's own state re-renders only that child: 0.7 ms with 1,000
+    sibling components.
+- **Memory: among the lowest.** 3.01 MB with 1,000 rows (Solid 3.10, React 4.12). There is no
+  virtual DOM and no per-node reactive graph.
+- **Bundle: mid-sized, ~26 KB brotli for a Counter.** That is less than half of React (57 KB), a
+  bit more than Vue (22 KB), and 5–7× Preact or Solid. Most of it is Turbo, which templrx needs
+  for navigation, forms and server updates.
+- **SSR: 1.8× plain templ, +25 % HTML** for 1,000 rows, from the props sent as JSON for
+  hydration. That is faster than `html/template`, React and Preact SSR, and about 3× slower than
+  Vue and Svelte.
 
 ## Results
 
@@ -41,45 +46,49 @@ have no client-side component model to run the table on.
 
 | operation | vanilla | templrx | react | preact | vue | svelte | solid |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| create 1,000 rows | 14.4 | 22.9 | 25.2 | 23.9 | 19.5 | 17.8 | 16.9 |
-| replace all 1,000 rows | 16.0 | 325.8 | 25.6 | 28.1 | 20.6 | 19.5 | 17.6 |
-| partial update (every 10th of 1,000) | 4.3 | 40.6 | 8.8 | 9.2 | 5.2 | 5.2 | 6.0 |
-| select row | 0.2 | 36.5 | 4.8 | 5.3 | 1.0 | 1.4 | 0.5 |
-| swap rows | 1.3 | 53.3 | 19.6 | 6.9 | 2.2 | 1.9 | 1.8 |
-| remove row | 1.3 | 38.8 | 6.7 | 6.8 | 4.1 | 2.1 | 1.7 |
-| create 10,000 rows | 146.6 | 216.6 | 325.1 | 226.3 | 178.0 | 166.0 | 158.7 |
-| append 1,000 rows to 1,000 | 17.8 | 59.2 | 25.4 | 29.5 | 20.4 | 20.4 | 19.9 |
-| clear 1,000 rows | 2.0 | 4.8 | 5.1 | 3.3 | 3.7 | 3.7 | 2.8 |
-| **geometric mean vs vanilla** | **1.00** | **9.54** | **3.45** | **2.93** | **1.69** | **1.57** | **1.29** |
+| create 1,000 rows | 14.6 | 23.2 | 25.2 | 23.6 | 18.9 | 17.9 | 16.2 |
+| replace all 1,000 rows | 16.2 | 22.9 | 24.4 | 28.0 | 20.2 | 19.3 | 17.3 |
+| partial update (every 10th of 1,000) | 4.3 | 24.0 | 8.5 | 9.5 | 5.2 | 4.8 | 6.0 |
+| select row | 0.2 | 20.1 | 4.9 | 5.3 | 0.9 | 1.3 | 0.4 |
+| swap rows | 1.4 | 35.8 | 19.3 | 7.5 | 2.3 | 1.9 | 1.8 |
+| remove row | 1.3 | 21.8 | 6.5 | 6.8 | 4.2 | 2.2 | 1.8 |
+| create 10,000 rows | 147.7 | 214.5 | 322.2 | 225.2 | 176.9 | 165.7 | 156.6 |
+| append 1,000 rows to 1,000 | 17.7 | 43.8 | 25.3 | 29.5 | 20.4 | 20.0 | 18.6 |
+| clear 1,000 rows | 1.9 | 3.7 | 5.1 | 3.3 | 3.7 | 3.5 | 2.6 |
+| **geometric mean vs vanilla** | **1.00** | **5.39** | **3.48** | **3.01** | **1.71** | **1.57** | **1.27** |
 
 ### Client updates: script only (median ms, 10 samples)
 
 | operation | vanilla | templrx | react | preact | vue | svelte | solid |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| create 1,000 rows | 2.5 | 10.8 | 12.8 | 11.9 | 7.6 | 6.1 | 4.7 |
-| replace all 1,000 rows | 4.4 | 313.9 | 13.5 | 16.2 | 8.8 | 7.8 | 5.8 |
-| partial update (every 10th of 1,000) | 0.4 | 36.7 | 5.2 | 5.3 | 1.4 | 1.3 | 1.7 |
-| select row | 0.1 | 36.4 | 4.8 | 5.3 | 0.9 | 1.3 | 0.4 |
-| swap rows | 0.1 | 42.9 | 10.2 | 5.8 | 1.2 | 0.8 | 0.7 |
-| remove row | 0.2 | 37.7 | 5.7 | 5.8 | 3.2 | 1.1 | 0.7 |
-| create 10,000 rows | 21.0 | 84.9 | 196.4 | 93.5 | 49.2 | 38.2 | 29.2 |
-| append 1,000 rows to 1,000 | 2.8 | 43.9 | 10.6 | 14.6 | 5.6 | 5.1 | 4.8 |
-| clear 1,000 rows | 1.8 | 4.8 | 5.0 | 3.2 | 3.6 | 3.5 | 2.7 |
-| **geometric mean vs vanilla** | **1.00** | **37.30** | **11.19** | **9.85** | **4.11** | **3.34** | **2.45** |
+| create 1,000 rows | 2.5 | 11.1 | 12.8 | 11.8 | 7.2 | 6.1 | 4.5 |
+| replace all 1,000 rows | 4.5 | 11.2 | 12.7 | 16.1 | 8.5 | 7.6 | 5.7 |
+| partial update (every 10th of 1,000) | 0.4 | 20.1 | 5.0 | 5.6 | 1.4 | 1.2 | 1.6 |
+| select row | 0.1 | 20.0 | 4.8 | 5.3 | 0.9 | 1.3 | 0.4 |
+| swap rows | 0.1 | 25.7 | 9.9 | 6.4 | 1.2 | 0.8 | 0.6 |
+| remove row | 0.2 | 20.8 | 5.5 | 5.7 | 3.3 | 1.1 | 0.8 |
+| create 10,000 rows | 21.3 | 83.3 | 194.9 | 93.3 | 48.6 | 38.3 | 28.8 |
+| append 1,000 rows to 1,000 | 2.9 | 28.4 | 10.6 | 14.6 | 5.6 | 5.4 | 3.9 |
+| clear 1,000 rows | 1.8 | 3.6 | 5.0 | 3.2 | 3.6 | 3.4 | 2.5 |
+| **geometric mean vs vanilla** | **1.00** | **18.31** | **10.95** | **9.89** | **4.07** | **3.29** | **2.34** |
 
 ### Memory (JS heap after GC, MB)
 
 | | vanilla | templrx | react | preact | vue | svelte | solid |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | ready (empty table) | 1.84 | 2.19 | 2.30 | 1.94 | 2.08 | 1.94 | 1.87 |
-| 1,000 rows | 2.08 | 2.98 | 4.12 | 4.08 | 3.77 | 3.37 | 3.10 |
+| 1,000 rows | 2.08 | 3.01 | 4.12 | 4.08 | 3.77 | 3.37 | 3.10 |
+
+### templrx: toggle the state of 1 of 1,000 child components (median ms, 10 samples)
+
+script 0.7 ms, total 0.7 ms
 
 ### Bundle size (KB)
 
 | app | Counter raw | Counter gzip | Counter brotli | Bench raw | Bench gzip | Bench brotli |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | vanilla | 0.2 | 0.2 | 0.1 | 2.2 | 1.1 | 0.9 |
-| templrx | 104.7 | 29.4 | 25.8 | 110.9 | 31.1 | 27.3 |
+| templrx | 106.2 | 29.9 | 26.2 | 114.3 | 31.9 | 27.9 |
 | react | 213.0 | 65.7 | 56.7 | 214.7 | 66.4 | 57.3 |
 | preact | 12.7 | 5.4 | 4.9 | 17.5 | 7.4 | 6.8 |
 | vue | 61.7 | 24.0 | 21.9 | 64.2 | 25.0 | 22.9 |
@@ -92,53 +101,69 @@ have no client-side component model to run the table on.
 
 | renderer | 10 rows | 1,000 rows | HTML bytes (1,000 rows) |
 | --- | ---: | ---: | ---: |
-| Go html/template | 13.9 | 1412.1 | 159,815 |
-| Go templ | 1.8 | 205.5 | 159,815 |
-| Go templ + templrx | 11.5 | 1102.8 | 252,826 |
-| Node react | 13.1 | 1292.3 | 159,815 |
-| Node preact | 11.5 | 1112.8 | 159,815 |
-| Node vue | 4.4 | 118.3 | 159,831 |
-| Node svelte | 1.5 | 128.4 | 159,847 |
-| Node solid | 3.1 | 261.2 | 176,708 |
+| Go html/template | 14.1 | 1422.8 | 159,815 |
+| Go templ | 1.9 | 208.6 | 159,815 |
+| Go templ + templrx | 4.1 | 371.2 | 199,826 |
+| Node react | 13.9 | 1352.8 | 159,815 |
+| Node preact | 11.6 | 1127.3 | 159,815 |
+| Node vue | 4.7 | 118.6 | 159,831 |
+| Node svelte | 1.5 | 132.0 | 159,847 |
+| Node solid | 3.0 | 174.5 | 176,708 |
 
-## Why templrx is where it is
+## Runtime improvements
 
-templrx re-renders the **whole root component** to an HTML string on every state change and morphs
-it into the DOM with the idiomorph bundled in Turbo (`internal/generator/bundler/templrx.js`,
-`Root.render` → `morph`). There is no virtual DOM diff and no fine-grained reactivity, so the cost of
-a small change grows with the size of the component, not with the size of the change.
+The first run of this benchmark showed where templrx lost time. These changes followed, each
+measured with the same setup (templrx, median of "total", 10 samples):
 
-CPU profiles (`npm run profile:templrx -- select|replace`, unminified bundle) show where the time
-goes:
+| | before | after |
+| --- | ---: | ---: |
+| replace all 1,000 rows | 325.8 ms | 22.9 ms |
+| select row | 36.5 ms | 20.1 ms |
+| partial update | 40.6 ms | 24.0 ms |
+| swap rows | 53.3 ms | 35.8 ms |
+| remove row | 38.8 ms | 21.8 ms |
+| append 1,000 rows | 59.2 ms | 43.8 ms |
+| toggle 1 of 1,000 child components | 16.7 ms¹ | 0.7 ms |
+| **geometric mean vs vanilla** | **9.54** | **5.39** |
+| SSR, 1,000 rows | 977 µs, 243,826 B² | 371 µs, 199,826 B |
+| bundle, Counter (brotli) | 25.8 KB | 26.2 KB |
 
-- **Select row (~36 ms vs 1–5 ms)**: one class changes, but all 1,000 rows are rendered to a string,
-  parsed, and walked by the morph. Turbo's morph also dispatches `turbo:before-morph-element` /
-  `turbo:before-morph-attribute` as `CustomEvent`s for every node it visits: `dispatchEvent` +
-  `CustomEvent` are ~11 ms of the ~40 ms sampled, `morphAttributes` ~8 ms.
-- **Replace all rows (~300 ms)**: every row gets a new `id`. idiomorph's `findBestMatch` then scans
-  the remaining old siblings for each new row, so the work is O(n²): `isSoftMatch` ~220 ms and
-  `getAttribute` ~120 ms of ~400 ms sampled
-  (`internal/generator/bundler/vendor/turbo.js`, `findBestMatch` / `isSoftMatch`).
-- **Create rows from empty / clear** are close to the others: there is nothing to match, so morphing
-  is mostly `innerHTML` parsing, which the browser does fast.
-- **Bundle**: the bundle is dominated by the vendored Turbo (Drive, Frames, Streams and idiomorph).
-  Minified on its own Turbo is about the size of the whole templrx Counter bundle; templrx's own
-  runtime and the compiled components are small.
-- **SSR**: templrx components write their props as JSON (`data-props`, HTML-escaped, so `"` becomes
-  `&#34;`) and a `data-rx-on-*` attribute per handler. For 1,000 rows this is +58 % HTML and about
-  5× the render time of plain templ. The JS frameworks here render HTML only; a real hydrated
-  React/Vue page also ships its data (e.g. a JSON script tag), so this gap is smaller in practice.
+¹ After the first two changes; the child benchmark was added with the third.
+² With the same markup as the other renderers (the first run of this benchmark rendered an extra
+  `class` attribute in the templrx SSR table).
 
-Ideas these numbers point at (not done here):
+1. **Morph with idiomorph directly** (`069d144`). Turbo's `morphChildren` dispatched
+   `turbo:before-morph-element` / `turbo:before-morph-attribute` as `CustomEvent`s for every node
+   it visited, which was about half of a small update. The runtime now calls the idiomorph bundled
+   in Turbo directly. Turbo still morphs pages, frames and slots with its events.
+2. **Drop elements whose id is gone before morphing** (`ae7798c`). idiomorph never reuses an
+   element whose id is missing from the new content, but it scanned past every such element for
+   each new node. Replacing all rows was O(n²) (`isSoftMatch` and `getAttribute` were ~340 of
+   ~400 ms). It is now linear and costs the same as creating the rows.
+3. **Re-render only the component whose state changed** (`8a69806`). Before, any state change
+   rendered the whole root. Now a component renders alone into its
+   `<templrx-component data-rx-id>`. Handlers and Externals are addressed per component
+   (`data-rx-on-click="<component>.<index>"`).
+4. **Lighter SSR** (`c83aa1a`). Props are written in a single-quoted attribute. JSON strings
+   escape `'`, `<`, `>` and `&`, so the JSON needs no HTML escaping; before, every `"` became
+   `&#34;`. The props encoder no longer goes through `fmt` and `encoding/json`. The server also no
+   longer writes empty `data-rx-on-*` attributes, which the browser replaced on hydration anyway.
 
-- Morph without Turbo's per-node events (call idiomorph directly), or skip unchanged subtrees.
-- Keys for lists (also noted as a TODO in `templrx.js`) so that rows can be matched by key instead of
-  by idiomorph's sibling scan.
-- Re-render only the component whose state changed instead of its root, so a list of row
-  components does not render every row.
-- Ship idiomorph without the rest of Turbo when Drive/Frames are not used.
-- Encode props more compactly (e.g. `<script type="application/json">` instead of an escaped
-  attribute).
+## Where the remaining gap is
+
+templrx still renders a whole component to an HTML string and morphs it into the DOM. The cost of
+a change is proportional to the size of the component that owns the state, not to the size of the
+change.
+
+- **Select / partial update / remove (~20 ms):** all 1,000 rows of the table component are
+  rendered, parsed and walked by idiomorph. Splitting rows into child components with their own
+  state makes row-local changes cheap (0.7 ms). A change in the table's own state, like which row
+  is selected, still renders every row.
+- **Swap rows (~36 ms):** idiomorph has no keyed move. To bring row 998 to position 1, it moves the
+  rows in between out and back in. Keyed lists (a TODO in `templrx.js`) would turn this into two
+  moves.
+- **Bundle:** Turbo (Drive, Frames, Streams) is most of the bundle and is needed for navigation,
+  forms and server updates. Splitting it would only pay off for pages that use none of them.
 
 ## Method
 
@@ -186,7 +211,7 @@ Requirements: Go 1.26+, Node 22+, Google Chrome (or set `CHROME` to a Chrome/Chr
 ```sh
 cd benchmark
 npm install --legacy-peer-deps   # @vitejs/plugin-react and @preact/preset-vite disagree on @babel/core
-npm run bench                    # build, size, ssr, client (~15 min); writes results/*.json
+npm run bench                    # build, size, ssr, client, child (~15 min); writes results/*.json
 node scripts/report.mjs          # Markdown tables from results/*.json
 ```
 
@@ -198,12 +223,14 @@ node scripts/report.mjs          # Markdown tables from results/*.json
 benchmark/
 ├── apps/
 │   ├── shared/data.js         labels by id, shared by the JS apps
-│   ├── templrx/               Go module: table app (view/bench.templ), SSR benchmarks, server
+│   ├── templrx/               Go module: table app (view/bench.templ), child components
+│   │                          (view/rows.templ), SSR benchmarks, server
 │   ├── templrx-counter/       Go module with only the Counter, for its bundle size
 │   └── <framework>/{bench,counter,ssr}/
 ├── scripts/
 │   ├── build.mjs              Vite builds + templrx generate --minify
 │   ├── client.mjs             client updates and memory (Playwright + Chrome)
+│   ├── child.mjs              templrx: toggle one of 1,000 child components
 │   ├── size.mjs               bundle sizes
 │   ├── ssr.mjs, ssr-run.mjs   SSR
 │   ├── profile-templrx.mjs    CPU profile of one templrx operation
@@ -216,4 +243,4 @@ benchmark/
 - Apple M1, 16 GB, macOS 15.5
 - Go 1.27.1, Node v24.15.0, Chrome 158.0.8127.108 (headless, via playwright-core)
 - React 19.3, Preact 11.2, Vue 3.5, Svelte 5.60, Solid 1.9 (vite-plugin-solid does not support Solid 2 yet), Vite 8.4; templ v0.3.1070
-- templrx at the `poc` branch at the time of the commit that added this directory
+- templrx on the `poc` branch, at the commit that last updated `results/`

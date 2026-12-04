@@ -28,6 +28,10 @@ for (const k of ["ready", "rows1k"]) {
 	console.log(`| ${k === "ready" ? "ready (empty table)" : "1,000 rows"} | ${frameworks.map((fw) => client.memory[fw][k].toFixed(2)).join(" | ")} |`);
 }
 
+const child = load("child.json");
+console.log(`\n#### templrx: toggle the state of 1 of 1,000 child components (median ms, ${child.samples} samples)\n`);
+console.log(`script ${f1(child.script.median)} ms, total ${f1(child.total.median)} ms`);
+
 const size = load("size.json");
 console.log(`\n#### bundle size (KB)\n`);
 console.log(`| app | Counter raw | Counter gzip | Counter brotli | Bench raw | Bench gzip | Bench brotli |`);
