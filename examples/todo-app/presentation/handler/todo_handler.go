@@ -41,32 +41,11 @@ func (h *TodoHandler) Create(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	redirectHome(w, r)
+	h.respondChanged(w, r)
 }
 
-// Toggle answers with new props for TodoBoard instead of a redirect, so only
-// the board re-renders (it keeps its filter and order like after a redirect).
 func (h *TodoHandler) Toggle(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.Atoi(r.PathValue("id"))
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	if err := h.uc.Toggle(r.Context(), id); err != nil && !errors.Is(err, domain.ErrTodoNotFound) {
-		serverError(w, err)
-		return
-	}
-	if !turbo.IsStreamRequest(r) {
-		redirectHome(w, r)
-		return
-	}
-	todos, err := h.uc.List(r.Context())
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	turbo.StreamHeader(w)
-	templrx.Rerender(components.TodoBoard(buildTodosPageViewModel(todos).Board)).Render(r.Context(), w)
+	h.withID(w, r, h.uc.Toggle)
 }
 
 func (h *TodoHandler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -91,7 +70,7 @@ func (h *TodoHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	redirectHome(w, r)
+	h.respondChanged(w, r)
 }
 
 func (h *TodoHandler) About(w http.ResponseWriter, r *http.Request) {
@@ -125,7 +104,27 @@ func (h *TodoHandler) withID(w http.ResponseWriter, r *http.Request, op func(ctx
 		serverError(w, err)
 		return
 	}
-	redirectHome(w, r)
+	h.respondChanged(w, r)
+}
+
+// respondChanged answers a form that changed todos. Turbo receives only new
+// props for TodoBoard (one round trip, no full page render); browsers without
+// Turbo are redirected back to the list.
+func (h *TodoHandler) respondChanged(w http.ResponseWriter, r *http.Request) {
+	if !turbo.IsStreamRequest(r) {
+		redirectHome(w, r)
+		return
+	}
+	todos, err := h.uc.List(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	turbo.StreamHeader(w)
+	board := components.TodoBoard(buildTodosPageViewModel(todos).Board)
+	if err := templrx.Rerender(board).Render(r.Context(), w); err != nil {
+		slog.Error("render failed", "err", err)
+	}
 }
 
 func buildTodosPageViewModel(todos []domain.Todo) pages.TodosPageViewModel {
@@ -139,7 +138,7 @@ func buildTodosPageViewModel(todos []domain.Todo) pages.TodosPageViewModel {
 	}
 }
 
-// Turbo expects a 303 after a form submission.
+// Turbo expects a 303 when a form is answered with a redirect.
 func redirectHome(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }

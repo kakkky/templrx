@@ -37,9 +37,8 @@ make run        # templ generate + templrx generate + go run
 | `AboutPage` | `presentation/view/pages/about_page.templ` | `templrx.Frame`: "Next tip" reloads only the tip box |
 | `Sortable` | `presentation/view/components/sortable.templ` + `sortable.ts` | an External: drag and drop in TypeScript reports moves to a Go closure; the TS props type comes from the Go signature |
 
-Toggling, deleting, adding, and saving the order are ordinary HTML forms handled by
-`presentation/handler`. After the redirect, the page is morphed and every component on
-it keeps its state (try: pick the "Active" filter, then add a todo).
-
-Toggling is different: `TodoHandler.Toggle` answers with `templrx.Rerender(components.TodoBoard(...))`
-instead of a redirect, so only the board receives new props.
+Adding, toggling, deleting, and saving the order are ordinary HTML forms handled by
+`presentation/handler`. Instead of redirecting, the handler answers with
+`templrx.Rerender(components.TodoBoard(...))`: one round trip that sends only new props for the
+board. The board re-renders and keeps its state (try: pick the "Active" filter, then add a todo).
+Without Turbo the handler falls back to a redirect.
