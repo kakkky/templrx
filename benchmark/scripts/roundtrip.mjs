@@ -116,8 +116,9 @@ const submit = async ({ sel, done }) => {
 	const pred = new Function(`return (${done})`);
 	const t0 = performance.now();
 	document.querySelector(sel).click();
-	await new Promise((ok) => {
+	await new Promise((ok, fail) => {
 		if (pred()) return ok();
+		setTimeout(() => fail(new Error(`${sel}: the page did not show the result`)), 30_000);
 		const mo = new MutationObserver(() => {
 			if (pred()) {
 				mo.disconnect();
