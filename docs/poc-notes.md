@@ -27,6 +27,12 @@ Everything here is open to change.
   broadcasts `<turbo-stream action="replace" method="morph" targets="templrx-component[data-name=…][data-props]">`.
   The runtime cancels Turbo's morph of the root and re-renders with the new props, so state is kept.
   Components are addressed by name, so no DOM ids are involved; only hydrated roots receive pushes.
+- `Hub.Push` is a thin delivery of `Rerender(component)`, which builds the Turbo Stream alone, so it
+  can also be sent as a form response or over hotwire-go's `StreamSSEWriter`.
+- The server changes a component only by sending new props (`Rerender`). Turbo Stream actions
+  that edit DOM (append, remove, ...) are for the DOM around components; inside a component they
+  would be undone by the next render. Appending HTML that contains a component hydrates it, and
+  removing it tears it down (checked in the browser).
 - `Frame`, `Lazy`, and `Subscribe` are server-only. Using them inside a browser component is a
   compile error, because content Turbo loads into a frame is not Go state and would be morphed away
   by the next render.
@@ -69,6 +75,23 @@ stateful components, plain templ components compiled on demand, Go helpers with 
 and drop), TS type generation (checked with `tsc`), form round trips keeping state, Persist across
 navigation, idempotent regeneration, the minified bundle, pushes to another tab (keeping its filter
 and its half-typed input), a lazy frame, and frame navigation.
+
+## Open ideas
+
+- Sending only a difference to a component (e.g. one new chat message) instead of all its props.
+  Candidate: the component handles server messages in Go, like Elm subscriptions or LiveView's
+  `push_event`:
+
+  ```templ
+  {{ msgs := templrx.State(initial) }}
+  {{ templrx.OnMessage(func(m Message) { msgs = append(msgs, m) }) }}
+  ```
+
+  Undecided: how the message type is shared between server and browser, and how a message is
+  addressed (component name, key).
+- Addressing a single instance (keys) for `Rerender`; today every instance with the same name
+  receives the props.
+- `Rerender` ships the server-rendered HTML too, though the browser only reads `data-props`.
 
 ## Known gaps
 

@@ -81,22 +81,37 @@ type pushable interface {
 
 // Push sends components to every page subscribed to channel. Each component
 // must use templrx (so that the browser knows it); every instance of it on
-// those pages receives the new props.
+// those pages receives the new props. See Rerender.
 func (h *Hub) Push(ctx context.Context, channel string, components ...templ.Component) error {
-	contents := make([]turbo.StreamContent, 0, len(components))
-	for _, c := range components {
+	contents := make([]turbo.StreamContent, len(components))
+	for i, c := range components {
+		contents[i] = Rerender(c)
+	}
+	return turbo.Broadcast(ctx, h.broker, channel, contents...)
+}
+
+// Rerender returns a Turbo Stream that sends new props to every instance of
+// the component c on the page. The instances re-render in the browser and
+// keep their state. c must use templrx.
+//
+// Changing props is the only way the server changes a component: its DOM is
+// derived from props and state, so other edits would be undone by the next
+// render. To add or remove elements around components, use the Turbo Stream
+// actions of github.com/kakkky/hotwire-go/turbo with DOM ids.
+//
+// Hub.Push delivers it over server-sent events. It also works as a response
+// to a form submission, after turbo.StreamHeader(w).
+func Rerender(c templ.Component) templ.Component {
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
 		p, ok := c.(pushable)
 		if !ok {
-			return fmt.Errorf("templrx: Push needs a component that uses templrx, got %T (did you run templrx generate?)", c)
+			return fmt.Errorf("templrx: Rerender needs a component that uses templrx, got %T (did you run templrx generate?)", c)
 		}
 		// Only hydrated roots carry props, so nested instances are skipped.
 		selector := fmt.Sprintf(`templrx-component[data-name=%q][data-props]`, p.ComponentName())
 		stream := turbo.StreamReplace("", turbo.AttrTargets(selector), turbo.AttrMethodMorph())
-		contents = append(contents, templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
-			return stream.Render(templ.WithChildren(ctx, c), w)
-		}))
-	}
-	return turbo.Broadcast(ctx, h.broker, channel, contents...)
+		return stream.Render(templ.WithChildren(ctx, c), w)
+	})
 }
 
 // Subscribe subscribes the page to pushes on channel. ctx is the templ

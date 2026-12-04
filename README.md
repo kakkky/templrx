@@ -140,6 +140,15 @@ hub.Push(ctx, "todos", components.TodoBoard(vm))
 components re-render in place and keep their state, exactly like after a form round trip. Updates
 travel over server-sent events; subscriptions are signed and bound to the browser session.
 
+`Push` is built on `templrx.Rerender(component)`, a Turbo Stream that sends new props to the
+component. Use it directly to answer a form submission without a redirect
+(`turbo.StreamHeader(w)` then `templrx.Rerender(c).Render(ctx, w)`).
+
+Sending new props is the only way the server changes a component: its DOM is derived from props
+and state. Around components, any Turbo Stream action of
+[hotwire-go](https://github.com/kakkky/hotwire-go) works with DOM ids, and appended HTML may
+contain components, which hydrate on insertion.
+
 ### Externals (TypeScript)
 
 When you need a JS library or a browser API that templrx does not expose, declare an External:
