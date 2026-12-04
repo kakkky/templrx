@@ -2294,18 +2294,18 @@ var Idiomorph = (function() {
     function createPersistentIds(oldIdElements, newIdElements) {
       let duplicateIds = /* @__PURE__ */ new Set();
       let oldIdTagNameMap = /* @__PURE__ */ new Map();
-      for (const { id, tagName } of oldIdElements) {
+      for (const { id, tagName: tagName2 } of oldIdElements) {
         if (oldIdTagNameMap.has(id)) {
           duplicateIds.add(id);
         } else {
-          oldIdTagNameMap.set(id, tagName);
+          oldIdTagNameMap.set(id, tagName2);
         }
       }
       let persistentIds = /* @__PURE__ */ new Set();
-      for (const { id, tagName } of newIdElements) {
+      for (const { id, tagName: tagName2 } of newIdElements) {
         if (persistentIds.has(id)) {
           duplicateIds.add(id);
-        } else if (oldIdTagNameMap.get(id) === tagName) {
+        } else if (oldIdTagNameMap.get(id) === tagName2) {
           persistentIds.add(id);
         }
       }
@@ -2716,20 +2716,20 @@ function elementIsTracked(element) {
   return element.getAttribute("data-turbo-track") == "reload";
 }
 function elementIsScript(element) {
-  const tagName = element.localName;
-  return tagName == "script";
+  const tagName2 = element.localName;
+  return tagName2 == "script";
 }
 function elementIsNoscript(element) {
-  const tagName = element.localName;
-  return tagName == "noscript";
+  const tagName2 = element.localName;
+  return tagName2 == "noscript";
 }
 function elementIsStylesheet(element) {
-  const tagName = element.localName;
-  return tagName == "style" || tagName == "link" && element.getAttribute("rel") == "stylesheet";
+  const tagName2 = element.localName;
+  return tagName2 == "style" || tagName2 == "link" && element.getAttribute("rel") == "stylesheet";
 }
 function elementIsMetaElementWithName(element, name) {
-  const tagName = element.localName;
-  return tagName == "meta" && element.getAttribute("name") == name;
+  const tagName2 = element.localName;
+  return tagName2 == "meta" && element.getAttribute("name") == name;
 }
 function elementWithoutNonce(element) {
   if (element.hasAttribute("nonce")) {
@@ -6123,7 +6123,7 @@ var Root = class {
       inst.patch = null;
       const html = buf.parts.join("");
       if (!(this.hydrating && el.innerHTML === html)) morph(el, html);
-      inst.patch = { parts: buf.parts, holes: null };
+      inst.patch = { parts: buf.parts, markup: null };
       for (const missing of el.querySelectorAll("templrx-component[data-rx-skip]")) {
         missing.removeAttribute("data-rx-skip");
         const child = this.instances.get(Number(missing.getAttribute("data-rx-id")));
@@ -6179,47 +6179,184 @@ function morph(el, html) {
 }
 function patch(el, inst, parts) {
   const last = inst.patch;
-  if (last === null || last.parts.length !== parts.length) return false;
+  if (last === null) return false;
   const old = last.parts;
-  for (let i = 0; i < parts.length; i += 2) if (parts[i] !== old[i]) return false;
+  let same = old.length === parts.length;
+  for (let i = 0; same && i < parts.length; i += 2) same = parts[i] === old[i];
+  if (same) {
+    const done = setValues(el, last, parts);
+    if (done) {
+      inst.patch = { parts, markup: last.markup };
+      return true;
+    }
+    if (done === false) return false;
+    let changed = 0;
+    for (let i = 1; i < parts.length; i += 2) if (parts[i] !== old[i]) changed++;
+    if (changed * 4 > parts.length / 2) return false;
+  }
+  if (parts.length * 2 < old.length) return false;
+  if (!splice(el, last, parts)) return false;
+  inst.patch = { parts, markup: null };
+  return true;
+}
+function setValues(el, last, parts) {
+  const old = last.parts;
   const changed = [];
   for (let i = 1; i < parts.length; i += 2) {
     if (parts[i] === old[i]) continue;
-    if (old[i - 1].endsWith(' id="') || /(^|\s)id=/.test(parts[i]) || /(^|\s)id=/.test(old[i])) return false;
+    if (old[i - 1].endsWith(' id="') || /(^|\s)id=/.test(parts[i]) || /(^|\s)id=/.test(old[i])) return null;
     changed.push(i);
   }
-  if (changed.length > 0) {
-    last.holes ?? (last.holes = mapHoles(old));
-    const targets = /* @__PURE__ */ new Set();
-    for (const i of changed) {
-      const target = last.holes[i];
-      if (target === null) return false;
-      targets.add(target);
-    }
-    for (const target of targets) if (!target.apply(el, old, parts)) return false;
+  if (changed.length === 0) return true;
+  last.markup ?? (last.markup = readMarkup(old));
+  const targets = /* @__PURE__ */ new Set();
+  for (const i of changed) {
+    const hole = last.markup.holes[i];
+    if (hole === null) return null;
+    targets.add(hole.target ?? (hole.target = hole.kind === "text" ? textTarget(hole) : attrTarget(hole)));
   }
-  inst.patch = { parts, holes: last.holes };
+  for (const target of targets) if (!target.apply(el, old, parts)) return false;
   return true;
 }
+function splice(el, last, parts) {
+  const old = last.parts;
+  if ((old.length - parts.length) % 2 !== 0) return false;
+  const n = Math.min(old.length, parts.length);
+  let p = 0;
+  while (p < n && old[p] === parts[p]) p++;
+  let q = 0;
+  while (q < n - p && old[old.length - 1 - q] === parts[parts.length - 1 - q]) q++;
+  last.markup ?? (last.markup = readMarkup(old));
+  const m = last.markup;
+  const from = m.offset(p, 0);
+  const to = m.offset(old.length - q, 0);
+  const delta = parts.reduce((a, x) => a + x.length, 0) - m.length;
+  let box = m.root;
+  for (; ; ) {
+    const c = box.children.find((c2) => c2.kind === "element" && c2.tagEnd <= from && c2.closeStart >= to && c2.closeStart !== Infinity);
+    if (!c) break;
+    box = c;
+  }
+  const boxNode = box === m.root ? el : nodeOf(el, box);
+  if (!(boxNode instanceof Element) || boxNode.childNodes.length !== box.children.length) return false;
+  let i = box.children.findIndex((c) => c.endAbs > from);
+  if (i === -1) i = box.children.length;
+  let j = i;
+  while (j < box.children.length && box.children[j].startAbs < to) j++;
+  const lo = i < j ? Math.min(from, box.children[i].startAbs) : from;
+  const hi = i < j ? Math.max(to, box.children[j - 1].endAbs) : to;
+  const html = parts.join("").slice(lo, hi + delta);
+  if (html.includes("data-rx-skip")) return false;
+  const oldNodes = [...boxNode.childNodes].slice(i, j);
+  for (let k = 0; k < oldNodes.length; k++) {
+    const want = box.children[i + k];
+    const got = oldNodes[k];
+    if (want.kind === "element" ? !(got instanceof Element) || got.localName.toLowerCase() !== want.name : want.kind === "text" ? !(got instanceof Text) : !(got instanceof Comment)) return false;
+  }
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  reconcile(boxNode, oldNodes, [...template.content.childNodes], boxNode.childNodes[j] ?? null);
+  return true;
+}
+function reconcile(parent, oldNodes, newNodes, after) {
+  const same = (a2, b2) => a2.isEqualNode(b2) && !hasFormControl(b2);
+  let a = 0;
+  while (a < oldNodes.length && a < newNodes.length && same(oldNodes[a], newNodes[a])) a++;
+  let b = 0;
+  while (b < oldNodes.length - a && b < newNodes.length - a && same(oldNodes[oldNodes.length - 1 - b], newNodes[newNodes.length - 1 - b])) b++;
+  const oldMid = oldNodes.slice(a, oldNodes.length - b);
+  const newMid = newNodes.slice(a, newNodes.length - b);
+  if (b > 0) after = oldNodes[oldNodes.length - b];
+  const byId = /* @__PURE__ */ new Map();
+  for (const o of oldMid) if (o instanceof Element && o.id) byId.set(o.id, o);
+  const used = /* @__PURE__ */ new Set();
+  let cursor = 0;
+  const place = newMid.map((nn) => {
+    let o;
+    if (nn instanceof Element && nn.id) o = byId.get(nn.id);
+    else {
+      while (cursor < oldMid.length && (used.has(oldMid[cursor]) || oldMid[cursor] instanceof Element && oldMid[cursor].id)) cursor++;
+      const c = oldMid[cursor];
+      if (c && c.nodeType === nn.nodeType && (!(c instanceof Element) || c.localName === nn.localName)) o = c;
+    }
+    if (!o || used.has(o)) return nn;
+    used.add(o);
+    if (!same(o, nn)) update(o, nn);
+    return o;
+  });
+  for (const o of oldMid) if (!used.has(o)) o.remove();
+  const oldIndex = new Map(oldMid.map((o, k) => [o, k]));
+  const stay = longestIncreasing(place.map((node) => oldIndex.get(node) ?? -1));
+  let next = after;
+  for (let k = place.length - 1; k >= 0; k--) {
+    if (!stay.has(k)) parent.insertBefore(place[k], next);
+    next = place[k];
+  }
+}
+function update(o, nn) {
+  if (!(o instanceof Element)) {
+    if (o.data !== nn.data) o.data = nn.data;
+    return;
+  }
+  if (formControls.has(o.localName) || hasFormControl(o)) {
+    Idiomorph.morph(o, nn, { morphStyle: "outerHTML", callbacks: { beforeNodeMorphed } });
+    return;
+  }
+  if (!keepExternalContents(o, nn)) return;
+  for (const { name } of [...o.attributes]) if (!nn.hasAttribute(name)) o.removeAttribute(name);
+  for (const { name, value } of nn.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
+  reconcile(o, [...o.childNodes], [...nn.childNodes], null);
+}
+function longestIncreasing(xs) {
+  const tails = [];
+  const prev = new Array(xs.length);
+  for (let k = 0; k < xs.length; k++) {
+    if (xs[k] < 0) continue;
+    let lo = 0;
+    let hi = tails.length;
+    while (lo < hi) {
+      const mid = lo + hi >> 1;
+      if (xs[tails[mid]] < xs[k]) lo = mid + 1;
+      else hi = mid;
+    }
+    prev[k] = lo > 0 ? tails[lo - 1] : -1;
+    tails[lo] = k;
+  }
+  const out = /* @__PURE__ */ new Set();
+  for (let k = tails.length > 0 ? tails[tails.length - 1] : -1; k >= 0; k = prev[k]) out.add(k);
+  return out;
+}
+var tagName = /[^\s\/>]*/y;
 var voidElements = /* @__PURE__ */ new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
 var rawTextElements = /* @__PURE__ */ new Set(["script", "style", "textarea", "title"]);
 var formControls = /* @__PURE__ */ new Set(["input", "textarea", "select", "option"]);
-function mapHoles(parts) {
+function readMarkup(parts) {
+  const sums = new Array(parts.length + 1);
+  sums[0] = 0;
+  for (let i = 0; i < parts.length; i++) sums[i + 1] = sums[i] + parts[i].length;
+  const offset = (i, j) => i >= parts.length ? sums[parts.length] : sums[i] + Math.min(j, parts[i].length);
   const holes = new Array(parts.length).fill(null);
-  const stack = [{ node: null, count: 0, tag: null }];
+  const root = { kind: "root", children: [] };
+  const stack = [{ node: root, tag: null }];
   let state2 = "text";
   let tag = null;
   let run = null;
   let lt = null;
   let buf = "";
   let rawName = "";
-  const top = () => stack[stack.length - 1];
+  let rawStart = 0;
+  const top = () => stack[stack.length - 1].node;
+  const add = (node) => {
+    const parent = top();
+    node.parent = parent;
+    node.index = parent.children.length;
+    parent.children.push(node);
+  };
   const endRun = (at) => {
     if (run === null) return;
-    const parent = top();
-    run.parent = parent.node;
-    run.index = parent.count++;
     run.end = at;
+    run.endAbs = offset(at[0], at[1]);
+    add(run);
     run = null;
   };
   for (let i = 0; i < parts.length; i++) {
@@ -6232,7 +6369,7 @@ function mapHoles(parts) {
       switch (state2) {
         case "text": {
           const k = s.indexOf("<", j);
-          if (run === null && k !== j) run = { kind: "text", start: [i, j], parent: null, index: -1, end: null, node: null };
+          if (run === null && k !== j) run = { kind: "text", start: [i, j], startAbs: offset(i, j), parent: null, index: -1, end: null, node: null };
           if (k === -1) {
             j = s.length;
             break;
@@ -6253,20 +6390,20 @@ function mapHoles(parts) {
             state2 = "comment";
             buf = "";
           } else {
-            const parent = top();
-            tag = { kind: "attr", name: c, parent: parent.node, index: parent.count++, start: lt, end: null, node: null };
+            tag = { kind: "element", name: c, parent: null, index: -1, start: lt, startAbs: offset(lt[0], lt[1]), tagEnd: 0, closeStart: Infinity, endAbs: Infinity, children: [], node: null };
+            add(tag);
             state2 = "name";
           }
           break;
         }
         case "name": {
-          const c = s[j];
-          if (c === ">" || c === "/" || c === " " || c === "	" || c === "\n") {
+          tagName.lastIndex = j;
+          const name = tagName.exec(s)[0];
+          tag.name += name;
+          j += name.length;
+          if (j < s.length) {
             tag.name = tag.name.toLowerCase();
             state2 = "attr";
-          } else {
-            tag.name += c;
-            j++;
           }
           break;
         }
@@ -6275,14 +6412,18 @@ function mapHoles(parts) {
           if (c === '"') state2 = "dq";
           else if (c === "'") state2 = "sq";
           else if (c === ">") {
-            tag.end = [i, j];
+            tag.tagEndPos = [i, j];
+            tag.tagEnd = offset(i, j);
             const closed = (j >= 2 ? s[j - 2] : parts[i - 1]?.at(-1)) === "/";
             state2 = "text";
-            if (!voidElements.has(tag.name) && !closed) {
-              stack.push({ node: tag, count: 0, tag: tag.name });
+            if (voidElements.has(tag.name) || closed) {
+              tag.closeStart = tag.endAbs = tag.tagEnd;
+            } else {
+              stack.push({ node: tag, tag: tag.name });
               if (rawTextElements.has(tag.name)) {
                 state2 = "raw";
                 rawName = tag.name;
+                rawStart = tag.tagEnd;
                 buf = "";
               }
             }
@@ -6307,7 +6448,14 @@ function mapHoles(parts) {
           else {
             const name = buf.trim().toLowerCase();
             const at = stack.findLastIndex((f) => f.tag === name);
-            if (at > 0) stack.length = at;
+            if (at > 0) {
+              const closeStart = offset(lt[0], lt[1]);
+              const end = offset(i, k + 1);
+              for (const f of stack.splice(at)) {
+                f.node.closeStart = closeStart;
+                f.node.endAbs = end;
+              }
+            }
             state2 = "text";
             j = k + 1;
           }
@@ -6318,8 +6466,15 @@ function mapHoles(parts) {
           buf += s[j++];
           const done = state2 === "comment" ? buf.endsWith("-->") || !buf.startsWith("--") && buf.endsWith(">") : buf.toLowerCase().endsWith(`</${rawName}>`);
           if (done) {
-            if (state2 === "comment" || buf.length > rawName.length + 3) top().count++;
-            if (state2 === "raw") stack.pop();
+            const end = offset(i, j);
+            if (state2 === "comment") add({ kind: "comment", startAbs: offset(lt[0], lt[1]), endAbs: end, parent: null, index: -1 });
+            else {
+              const el = stack.pop().node;
+              const closeStart = end - rawName.length - 3;
+              if (closeStart > rawStart) el.children.push({ kind: "text", startAbs: rawStart, endAbs: closeStart, parent: el, index: 0 });
+              el.closeStart = closeStart;
+              el.endAbs = end;
+            }
             state2 = "text";
           }
           break;
@@ -6331,11 +6486,7 @@ function mapHoles(parts) {
     else if ((startState === "attr" || startState === "dq" || startState === "sq") && startTag !== null && startTag === tag) holes[i] = startTag;
   }
   endRun([parts.length - 1, Infinity]);
-  for (let i = 1; i < holes.length; i += 2) {
-    const h = holes[i];
-    if (h !== null) holes[i] = h.kind === "text" ? textTarget(h) : attrTarget(h);
-  }
-  return holes;
+  return { holes, root, offset, length: sums[parts.length] };
 }
 function textTarget(run) {
   return {
@@ -6360,12 +6511,12 @@ function attrTarget(tag) {
         if (!(node instanceof Element) || node.localName.toLowerCase() !== tag.name) return false;
         tag.node = node;
       }
-      return applyAttributes(tag.node, joinRange(next, tag.start, tag.end));
+      return applyAttributes(tag.node, joinRange(next, tag.start, tag.tagEndPos));
     }
   };
 }
 function nodeOf(el, at) {
-  if (at.parent === null) return el.childNodes[at.index] ?? null;
+  if (at.parent.kind === "root") return el.childNodes[at.index] ?? null;
   const parent = at.parent.node ?? (at.parent.node = nodeOf(el, at.parent));
   if (!(parent instanceof Element) || parent.localName.toLowerCase() !== at.parent.name) return null;
   return parent.childNodes[at.index] ?? null;

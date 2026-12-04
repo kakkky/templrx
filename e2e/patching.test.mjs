@@ -82,26 +82,52 @@ test("removing a row keeps the other rows and their handlers", async () => {
 	assert.equal(await ids(), "row1,row2,row4");
 });
 
+test("rows outside the change keep their nodes when other parts change too", async () => {
+	await mark(page, "#row1", "kept");
+	await mark(page, "#list", "kept");
+	await page.click("#append");
+	await text(page, "#count", "4 rows");
+	await page.click("#row6 .remove");
+	await text(page, "#count", "3 rows");
+	assert.ok(await kept(page, "#row1", "kept"));
+	assert.ok(await kept(page, "#list", "kept"));
+});
+
+test("swapping rows moves them and keeps the rows between", async () => {
+	await mark(page, "#row1", "first");
+	await mark(page, "#row4", "last");
+	await mark(page, "#row2", "between");
+	await page.click("#swap");
+	await page.waitForFunction(() => [...document.querySelectorAll("#list > li")].map((e) => e.id).join() === "row4,row2,row1");
+	assert.ok(await kept(page, "#row1", "first"));
+	assert.ok(await kept(page, "#row4", "last"));
+	assert.ok(await kept(page, "#row2", "between"));
+	await page.click("#swap");
+	await page.waitForFunction(() => [...document.querySelectorAll("#list > li")].map((e) => e.id).join() === "row1,row2,row4");
+	await page.click("#row4 .edit");
+	await text(page, "#row4 .label", "four!!");
+});
+
 test("appending and prepending rows", async () => {
 	await page.click("#append");
 	await text(page, "#count", "4 rows");
 	await page.click("#prepend");
 	await text(page, "#count", "5 rows");
-	assert.equal(await ids(), "row7,row1,row2,row4,row6");
-	await page.click("#row6 .edit");
-	await text(page, "#row6 .label", "row 6!");
+	assert.equal(await ids(), "row8,row1,row2,row4,row7");
 	await page.click("#row7 .edit");
 	await text(page, "#row7 .label", "row 7!");
+	await page.click("#row8 .edit");
+	await text(page, "#row8 .label", "row 8!");
 });
 
 test("reordering rows", async () => {
 	await mark(page, "#row2", "moved");
 	await page.click("#reverse");
-	await page.waitForFunction(() => [...document.querySelectorAll("#list > li")].map((e) => e.id).join() === "row6,row4,row2,row1,row7");
+	await page.waitForFunction(() => [...document.querySelectorAll("#list > li")].map((e) => e.id).join() === "row7,row4,row2,row1,row8");
 	assert.ok(await kept(page, "#row2", "moved"), "rows with ids are moved, not created again");
 	await page.click("#row1 .edit");
 	await text(page, "#row1 .label", "one!");
-	assert.equal(await page.textContent("#row4 .label"), "four!");
+	assert.equal(await page.textContent("#row4 .label"), "four!!");
 });
 
 test("clearing and appending again", async () => {
@@ -110,7 +136,7 @@ test("clearing and appending again", async () => {
 	assert.equal(await ids(), "");
 	await page.click("#append");
 	await text(page, "#count", "1 rows");
-	assert.equal(await ids(), "row8");
+	assert.equal(await ids(), "row9");
 });
 
 test("no errors", () => assert.deepEqual(page.errors, []));
