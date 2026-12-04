@@ -239,7 +239,7 @@ class Root {
 	constructor(el) {
 		this.el = el;
 		this.name = el.getAttribute("data-name");
-		this.entry = components.get(this.name);
+		this.definition = components.get(this.name);
 		this.instance = new Instance(this, this.name);
 		this.handlers = [];
 		this.externalProps = [];
@@ -266,7 +266,7 @@ class Root {
 	}
 
 	setProps(json) {
-		this.props = this.entry.decode(JSON.parse(json ?? "[]"));
+		this.props = this.definition.decode(JSON.parse(json ?? "[]"));
 	}
 
 	destroy() {
@@ -296,7 +296,7 @@ class Root {
 		const r = rendering;
 		let err;
 		try {
-			err = this.entry.fn(...this.props).Render(rootContext, buf);
+			err = this.definition.fn(...this.props).Render(rootContext, buf);
 		} finally {
 			rendering = prev;
 		}
