@@ -13,7 +13,7 @@ func TestShimsModule(t *testing.T) {
 		}
 	}
 	// Server-only APIs must be rejected by the compiler.
-	for _, name := range []string{"Frame", "Lazy", "Head", "Respond", "Rerender", "Append", "Prepend", "Replace", "Remove"} {
+	for _, name := range []string{"Frame", "LazyFrame", "Head", "Respond", "Rerender", "Append", "Prepend", "Replace", "Remove"} {
 		if exports[name] {
 			t.Errorf("%s must not be available in browser components", name)
 		}

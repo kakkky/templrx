@@ -121,16 +121,18 @@ func Frame(id string) templ.Component {
 	return turbo.Frame(id)
 }
 
-// Lazy loads src when the region scrolls into view and shows the Frame with
+// LazyFrame loads src when the region scrolls into view and shows the Frame with
 // the same id from the response in its place. The children are shown until
 // then.
 //
-//	@templrx.Lazy("stats", "/stats") {
+//	@templrx.LazyFrame("stats", "/stats") {
 //		<p>Loading…</p>
 //	}
 //
 // The page at src must contain @templrx.Frame(id).
-func Lazy(id, src string) templ.Component {
+// It loads once: content that changes after a form belongs in a component
+// (sent with Rerender) or a slot.
+func LazyFrame(id, src string) templ.Component {
 	return turbo.Frame(id, turbo.AttrSrc(src), turbo.AttrLoadingLazy())
 }
 

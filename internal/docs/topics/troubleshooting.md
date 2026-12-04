@@ -48,7 +48,7 @@ Check that `@templrx.Head(...)` is in `<head>` and the script URL is served.
 `{ children... }` of the outermost component is only kept inside a `templrx.Slot`. Wrap it in a
 slot.
 
-**A lazy frame stays on its placeholder**
+**A LazyFrame stays on its placeholder**
 The response must be HTML containing the matching `templrx.Frame`. See `navigation`.
 
 **A Persist value flashes its initial value after reload**

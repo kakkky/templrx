@@ -127,7 +127,7 @@ morphed and components keep their state, or with updates (see below).
 	… <a href="/posts/1?page=2">Older</a>   // only this Frame is replaced
 }
 
-@templrx.Lazy("stats", "/stats") {
+@templrx.LazyFrame("stats", "/stats") {
 	<p>Loading…</p>                           // replaced by Frame("stats") from /stats
 }
 ```
@@ -140,7 +140,7 @@ around.
 
 A page has four kinds of regions:
 
-- **Plain templ**, rendered by the server. Changed by navigation, `Frame`, and `Lazy`.
+- **Plain templ**, rendered by the server. Changed by navigation, `Frame`, and `LazyFrame`.
 - **Components**, rendered by Go in the browser from props and state. Changed by user events
   (state) and by the server (new props).
 - **Slots**, regions inside a component whose contents belong to the server. Changed by the server,
@@ -292,7 +292,7 @@ backing array; integers are JS numbers (no overflow wrapping, 53-bit precision).
 
 [`examples/todo-app`](./examples/todo-app) is a small todo app with a layered layout, showing
 state, persisted state, a server-owned slot updated item by item, components hydrating inside the
-slot, an External drawing on a canvas, a lazy frame, and a frame that navigates on its own.
+slot, an External drawing on a canvas, and a frame that navigates on its own.
 
 ```sh
 cd examples/todo-app

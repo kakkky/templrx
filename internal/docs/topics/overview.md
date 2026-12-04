@@ -11,7 +11,7 @@ also run in the browser. Server round trips use plain forms and links, answered 
 
 | Region | Rendered by | Changed by |
 | --- | --- | --- |
-| Plain templ | the server | navigation, `templrx.Frame`, `templrx.Lazy` |
+| Plain templ | the server | navigation, `templrx.Frame`, `templrx.LazyFrame` |
 | Component (uses `templrx.State`, `templrx.OnClick`, ...) | Go compiled to JS, in the browser | user events (state), new props from the server (`templrx.Rerender`) |
 | Slot (`templrx.Slot`) inside a component | the server | `templrx.Append` / `Prepend` / `Replace` / `Remove` |
 | External (`templrx.External`) | TypeScript | the TS code; new props trigger `onUpdate` |
@@ -23,7 +23,7 @@ A component never re-renders what is inside a slot or an External.
 - `getting-started`: add templrx to a templ project
 - `components`: state, events, props, nesting
 - `server-updates`: answer forms without a redirect; slots
-- `navigation`: `Head`, `Frame`, `Lazy`
+- `navigation`: `Head`, `Frame`, `LazyFrame`
 - `externals`: components written in TypeScript
 - `cli`: `templrx generate`, `build`, `dev`, `docs`
 - `go-subset`: which Go runs in the browser

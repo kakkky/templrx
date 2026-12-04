@@ -17,7 +17,7 @@ Everything here is open to change.
 ## hotwire-go
 
 - templrx builds its Turbo-related server pieces on hotwire-go (`turbo` package): the meta tags in
-  `Head`, `Frame` / `Lazy`, and the Turbo Stream of `Rerender`. hotwire-go v0.4.0 moved the Redis
+  `Head`, `Frame` / `LazyFrame`, and the Turbo Stream of `Rerender`. hotwire-go v0.4.0 moved the Redis
   broker into `turbo/redisbroker`, so importing templrx does not pull in go-redis.
 - The Turbo JS itself stays vendored in the bundle (not hotwire-go's CDN `ScriptImport`), because
   the runtime imports Turbo's `morphChildren`. Keep the vendored version equal to hotwire-go's
@@ -45,10 +45,10 @@ Everything here is open to change.
 - The Go-held list with local reordering (and the Sortable External) was dropped from the example:
   with the list in a slot, Go cannot see the items. Reordering would need `Before` / `After`
   updates or a server round trip per move.
-- `Frame` and `Lazy` are server-only. Using them inside a browser component is a
+- `Frame` and `LazyFrame` are server-only. Using them inside a browser component is a
   compile error, because content Turbo loads into a frame is not Go state and would be morphed away
   by the next render.
-- Responses fetched by `Lazy` / `Frame` must be HTML. A bare fragment rendered by templ is sniffed
+- Responses fetched by `LazyFrame` / `Frame` must be HTML. A bare fragment rendered by templ is sniffed
   as `text/plain` and ignored by Turbo, so the example renders full pages (which is the intended
   style anyway).
 
