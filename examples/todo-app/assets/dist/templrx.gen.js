@@ -5889,7 +5889,6 @@ function External(name, _src, hasChildren, names, ...values) {
     }
   };
 }
-var morphing = false;
 var Root = class {
   constructor(el) {
     this.el = el;
@@ -5999,14 +5998,7 @@ var Root = class {
 function morph(el, html) {
   const template = document.createElement("template");
   template.innerHTML = html;
-  const next = document.createElement("div");
-  next.append(template.content);
-  morphing = true;
-  try {
-    morphChildren(el, next, { callbacks: { beforeNodeMorphed: keepExternalContents } });
-  } finally {
-    morphing = false;
-  }
+  Idiomorph.morph(el, template.content, { morphStyle: "innerHTML", callbacks: { beforeNodeMorphed: keepExternalContents } });
 }
 function keepExternalContents(current, next) {
   if (next && current instanceof Element && current.localName === "templrx-slot") {
@@ -6094,7 +6086,6 @@ var ExternalElement = class extends HTMLElement {
   }
 };
 document.addEventListener("turbo:before-morph-element", (e) => {
-  if (morphing) return;
   const el = e.target;
   const next = e.detail.newElement;
   if (!next) return;

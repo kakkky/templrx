@@ -6,7 +6,7 @@
 //
 // User TypeScript imports this module as "templrx".
 
-import { morphChildren } from "templrx:turbo";
+import { Idiomorph, morphChildren } from "templrx:turbo";
 import { ClearChildren, EscapeString, GetChildren } from "templrx:shim/templ";
 import { equal } from "templrx:builtin";
 
@@ -233,8 +233,6 @@ export function External(name, _src, hasChildren, names, ...values) {
 
 // ---- roots ----
 
-let morphing = false;
-
 class Root {
 	constructor(el) {
 		this.el = el;
@@ -366,17 +364,14 @@ class Root {
 	}
 }
 
+// Idiomorph is called directly rather than through Turbo's morphChildren,
+// which dispatches turbo:before-morph-* events for every node it visits. Those
+// events are only meant for Turbo's own page and frame morphs, and dispatching
+// them took about half of a small update.
 function morph(el, html) {
 	const template = document.createElement("template");
 	template.innerHTML = html;
-	const next = document.createElement("div");
-	next.append(template.content);
-	morphing = true;
-	try {
-		morphChildren(el, next, { callbacks: { beforeNodeMorphed: keepExternalContents } });
-	} finally {
-		morphing = false;
-	}
+	Idiomorph.morph(el, template.content, { morphStyle: "innerHTML", callbacks: { beforeNodeMorphed: keepExternalContents } });
 }
 
 // The contents of an External without children belong to TS and those of a
@@ -492,7 +487,6 @@ class ExternalElement extends HTMLElement {
 // components that are still there keep their state: instead of letting Turbo
 // morph them, they re-render with the new props from the server.
 document.addEventListener("turbo:before-morph-element", (e) => {
-	if (morphing) return;
 	const el = e.target;
 	const next = e.detail.newElement;
 	if (!next) return;

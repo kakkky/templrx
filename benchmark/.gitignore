@@ -3,3 +3,4 @@ dist/
 apps/*/dist/
 apps/*/bin/
 results-*.log
+results/client.*.json
