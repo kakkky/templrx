@@ -1,0 +1,25 @@
+package pages
+
+import (
+	"github.com/kakkky/templrx"
+
+	"github.com/kakkky/templrx/examples/todo-app/presentation/view/layout"
+)
+
+type StatsPageViewModel struct {
+	Total int
+	Done  int
+}
+
+// StatsPage is an ordinary page. templrx.Lazy on the todos page fetches it
+// and takes the Frame with the same id out of it.
+templ StatsPage(vm StatsPageViewModel) {
+	@layout.Base("Stats") {
+		<h1>Stats</h1>
+		@templrx.Frame("stats") {
+			<p class="stats">
+				Loaded lazily: { vm.Done } of { vm.Total } done.
+			</p>
+		}
+	}
+}

@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/kakkky/templrx"
+
 	"github.com/kakkky/templrx/examples/todo-app/domain"
 	"github.com/kakkky/templrx/examples/todo-app/presentation/view/components"
 	"github.com/kakkky/templrx/examples/todo-app/presentation/view/pages"
@@ -16,11 +18,12 @@ import (
 )
 
 type TodoHandler struct {
-	uc *usecase.TodoUsecase
+	uc  *usecase.TodoUsecase
+	hub *templrx.Hub
 }
 
-func NewTodoHandler(uc *usecase.TodoUsecase) *TodoHandler {
-	return &TodoHandler{uc: uc}
+func NewTodoHandler(uc *usecase.TodoUsecase, hub *templrx.Hub) *TodoHandler {
+	return &TodoHandler{uc: uc, hub: hub}
 }
 
 func (h *TodoHandler) Index(w http.ResponseWriter, r *http.Request) {
@@ -38,7 +41,7 @@ func (h *TodoHandler) Create(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	redirectHome(w, r)
+	h.changed(w, r)
 }
 
 func (h *TodoHandler) Toggle(w http.ResponseWriter, r *http.Request) {
@@ -67,11 +70,40 @@ func (h *TodoHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	redirectHome(w, r)
+	h.changed(w, r)
 }
 
 func (h *TodoHandler) About(w http.ResponseWriter, r *http.Request) {
-	pages.AboutPage().Render(r.Context(), w)
+	tip, _ := strconv.Atoi(r.URL.Query().Get("tip"))
+	pages.AboutPage(pages.BuildAboutPageViewModel(tip)).Render(r.Context(), w)
+}
+
+// Stats is loaded lazily by the todos page.
+func (h *TodoHandler) Stats(w http.ResponseWriter, r *http.Request) {
+	todos, err := h.uc.List(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	done := 0
+	for _, t := range todos {
+		if t.Done {
+			done++
+		}
+	}
+	pages.StatsPage(pages.StatsPageViewModel{Total: len(todos), Done: done}).Render(r.Context(), w)
+}
+
+// changed pushes the new list to every open todos page, then sends the
+// browser that made the change back to the list.
+func (h *TodoHandler) changed(w http.ResponseWriter, r *http.Request) {
+	if todos, err := h.uc.List(r.Context()); err == nil {
+		board := buildTodosPageViewModel(todos).Board
+		if err := h.hub.Push(r.Context(), pages.TodosChannel, components.TodoBoard(board)); err != nil {
+			slog.Warn("push failed", "err", err)
+		}
+	}
+	redirectHome(w, r)
 }
 
 func (h *TodoHandler) withID(w http.ResponseWriter, r *http.Request, op func(ctx context.Context, id int) error) {
@@ -84,7 +116,7 @@ func (h *TodoHandler) withID(w http.ResponseWriter, r *http.Request, op func(ctx
 		serverError(w, err)
 		return
 	}
-	redirectHome(w, r)
+	h.changed(w, r)
 }
 
 func buildTodosPageViewModel(todos []domain.Todo) pages.TodosPageViewModel {

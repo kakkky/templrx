@@ -1,6 +1,8 @@
 package pages
 
 import (
+	"github.com/kakkky/templrx"
+
 	"github.com/kakkky/templrx/examples/todo-app/presentation/view/components"
 	"github.com/kakkky/templrx/examples/todo-app/presentation/view/layout"
 )
@@ -10,10 +12,17 @@ type TodosPageViewModel struct {
 	Board          components.TodoBoardViewModel
 }
 
+// TodosChannel is the channel todos pages subscribe to for live updates.
+const TodosChannel = "todos"
+
 templ TodosPage(vm TodosPageViewModel) {
 	@layout.Base("Todos") {
+		@templrx.Subscribe(ctx, TodosChannel)
 		<h1>Todos</h1>
 		@components.NewTodoForm(vm.MaxTitleLength)
 		@components.TodoBoard(vm.Board)
+		@templrx.Lazy("stats", "/stats") {
+			<p class="stats muted">Loading stats…</p>
+		}
 	}
 }

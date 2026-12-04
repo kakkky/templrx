@@ -1,16 +1,49 @@
 package pages
 
-import "github.com/kakkky/templrx/examples/todo-app/presentation/view/layout"
+import (
+	"fmt"
 
-// AboutPage is plain templ with no templrx component on it.
-templ AboutPage() {
+	"github.com/kakkky/templrx"
+
+	"github.com/kakkky/templrx/examples/todo-app/presentation/view/layout"
+)
+
+var tips = []string{
+	"Pick a filter, open the About page, and come back: the filter is still there (templrx.Persist).",
+	"Open the todo list in two tabs. Changes in one show up in the other, and each keeps its own filter (templrx.Hub).",
+	"Drag a todo to reorder it. The drag and drop is TypeScript; the order is Go state (templrx.External).",
+}
+
+type AboutPageViewModel struct {
+	Tip     string
+	Number  int
+	NextURL string
+}
+
+func BuildAboutPageViewModel(tip int) AboutPageViewModel {
+	tip = ((tip % len(tips)) + len(tips)) % len(tips)
+	return AboutPageViewModel{
+		Tip:     tips[tip],
+		Number:  tip + 1,
+		NextURL: fmt.Sprintf("/about?tip=%d", tip+1),
+	}
+}
+
+// AboutPage is plain templ with no browser component on it.
+templ AboutPage(vm AboutPageViewModel) {
 	@layout.Base("About") {
 		<h1>About</h1>
 		<p>
-			This page is plain server-rendered templ. Navigating here and back keeps the
-			filter you picked on the todo list, because it is declared with
-			<code>templrx.Persist</code>.
+			This page is plain server-rendered templ. Components that use templrx
+			are compiled from Go and run in the browser; the rest stays on the server.
 		</p>
+		@templrx.Frame("tips") {
+			<div class="tip">
+				<p><strong>Tip { fmt.Sprint(vm.Number) }/{ fmt.Sprint(len(tips)) }</strong> { vm.Tip }</p>
+				<a href={ templ.SafeURL(vm.NextURL) }>Next tip →</a>
+				<small class="muted">Only this box reloads (templrx.Frame).</small>
+			</div>
+		}
 		<p><a href="/">Back to the todos</a></p>
 	}
 }
