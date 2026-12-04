@@ -13,7 +13,11 @@ type Item struct {
 
 templ Counter(start int, items []Item, tags map[string]bool) {
 	{{ count := templrx.State(start) }}
+	{{ picked := templrx.Persist(tags) }}
 	<button { templrx.OnClick(func() { count = double(count) })... }>{ strconv.Itoa(count) }</button>
+	if picked["go"] {
+		<i>go</i>
+	}
 	for _, it := range items {
 		@Label(it)
 	}

@@ -93,7 +93,9 @@ templ NewTodoForm(maxLength int) {
 - **Props** are the function arguments. The server encodes them into the page for hydration.
 - **State** is declared with `{{ x := templrx.State(initial) }}` at the top level of the component
   and changed with plain assignment. Assigning re-renders the component.
-- **`templrx.Persist(initial)`** is state that survives page navigation in the same tab.
+- **`templrx.Persist(initial)`** is state kept in the tab's `sessionStorage`: it survives page
+  navigation and reloads in the same tab. Its value must be JSON-serializable (checked at compile
+  time).
 - **Events**: `OnClick`, `OnDblClick`, `OnInput`, `OnChange`, `OnSubmit`, `OnKeyDown`, `OnKeyUp`,
   `OnFocus`, `OnBlur`. Handlers are `func()` or take a typed event from package
   [`dom`](./dom). After a handler runs, the component re-renders even if no state changed, so the

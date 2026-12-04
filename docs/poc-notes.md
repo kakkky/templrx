@@ -59,8 +59,16 @@ Everything here is open to change.
   (`F func() | func(dom.MouseEvent)`), answering the open question about argument-less handlers.
 - State is not serialized into the HTML. The initial value is re-evaluated in the browser from the
   serialized props, which gives the same result as on the server.
-- Persisted state is keyed by the component path (root name + child names and call order) and lives
-  in the JS module, so it survives Turbo navigation but not a full reload.
+- `Persist` matches the usual meaning of "persist": the value is stored in `sessionStorage`, so it
+  survives navigation and reloads in the same tab (it first only lived in memory, like Astro's
+  `transition:persist`, which surprised readers expecting storage). Keys are the component path
+  (root name + child names and call order) plus the call index. The compiler rejects values that do
+  not survive JSON (functions, channels, interfaces, non-string/integer map keys) and generates a
+  decoder (e.g. objects back to `Map`). The value is saved on assignment and after every render,
+  so in-place mutations are saved too.
+- The server renders `Persist`'s initial value; a stored value replaces it at hydration, so a
+  reload can briefly show the initial value. Sending the stored value to the server (cookie) would
+  fix it but makes the state server-visible.
 - Renders are batched into a macrotask (`setTimeout 0`). This lets Turbo read a form during the
   submit event before a handler's state change (e.g. clearing the input) is rendered.
 - The idiomorph bundled in Turbo is used through Turbo's exported `morphChildren`; no separate

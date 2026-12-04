@@ -567,7 +567,22 @@ func (fc *funcCompiler) assign(s *ast.AssignStmt) {
 			init := fc.valueCopy(s.Rhs[0].(*ast.CallExpr).Args[0])
 			name := fc.define(id)
 			fc.cells[fc.info.Defs[id]] = true
-			fc.line("const %s = $rxcore.%s(() => %s);", name, kind, init)
+			if kind == "Persist" {
+				// Persisted values are stored as JSON in sessionStorage and
+				// decoded back into their Go representation.
+				t := fc.info.TypeOf(s.Rhs[0])
+				if err := storable(t); err != nil {
+					fc.c.errorf(s.Pos(), "templrx.Persist cannot store %s: %v", t, err)
+					return
+				}
+				decode := decoder(t, 0)
+				if decode == "" {
+					decode = "null"
+				}
+				fc.line("const %s = $rxcore.Persist(() => %s, %s);", name, init, decode)
+				return
+			}
+			fc.line("const %s = $rxcore.State(() => %s);", name, init)
 			return
 		}
 	}

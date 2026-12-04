@@ -126,20 +126,51 @@ export function State(init) {
 	return inst.cells[i];
 }
 
-export function Persist(init) {
+// Persisted state lives in sessionStorage, so it survives page navigation
+// and reloads in the same tab. The in-memory map keeps the same cell (and so
+// in-place mutations) across navigations without decoding again.
+export function Persist(init, decode) {
 	const inst = currentInstance("Persist");
 	const i = inst.cursor++;
 	if (i >= inst.cells.length) {
 		const key = `${inst.path}@${i}`;
 		let cell = persisted.get(key);
 		if (!cell) {
-			cell = new Cell(init(), inst.root);
+			const stored = readPersisted(key, decode);
+			cell = new Cell(stored.found ? stored.value : init(), inst.root);
+			cell.storageKey = key;
 			persisted.set(key, cell);
 		}
 		cell.root = inst.root;
 		inst.cells.push(cell);
 	}
-	return inst.cells[i];
+	const cell = inst.cells[i];
+	rendering.persisted.add(cell);
+	return cell;
+}
+
+const storagePrefix = "templrx:persist:";
+
+function readPersisted(key, decode) {
+	try {
+		const raw = sessionStorage.getItem(storagePrefix + key);
+		if (raw === null) return { found: false };
+		const value = JSON.parse(raw);
+		return { found: true, value: decode ? decode(value) : value };
+	} catch {
+		return { found: false };
+	}
+}
+
+// Go maps are JS Maps; JSON has no Map, so they are written as objects and
+// turned back into Maps by the decoder the compiler generates.
+function writePersisted(cell) {
+	try {
+		const json = JSON.stringify(cell.value, (_, v) => (v instanceof Map ? Object.fromEntries(v) : v));
+		sessionStorage.setItem(storagePrefix + cell.storageKey, json);
+	} catch {
+		// Storage can be full or blocked; the value still lives in memory.
+	}
 }
 
 export function eventAttrs(type, handler) {
@@ -234,7 +265,7 @@ class Root {
 	render() {
 		const buf = new Buffer();
 		const prev = rendering;
-		rendering = { root: this, stack: [], handlers: [], externals: [] };
+		rendering = { root: this, stack: [], handlers: [], externals: [], persisted: new Set() };
 		const r = rendering;
 		let err;
 		try {
@@ -248,6 +279,9 @@ class Root {
 		}
 		this.handlers = r.handlers;
 		this.externalProps = r.externals;
+		// Saving after each render also catches in-place mutations
+		// (e.g. items[i].Done = true) that bypass the cell setter.
+		for (const cell of r.persisted) writePersisted(cell);
 		morph(this.el, buf.s);
 		this.syncExternals();
 	}

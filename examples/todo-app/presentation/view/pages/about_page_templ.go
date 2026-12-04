@@ -17,7 +17,7 @@ import (
 )
 
 var tips = []string{
-	"Pick a filter, open the About page, and come back: the filter is still there (templrx.Persist).",
+	"Pick a filter, then open the About page and come back, or reload: the filter is still there (templrx.Persist).",
 	"Adding, toggling, and deleting send only the changed todo: the list is a server-owned templrx.Slot.",
 	"The ring next to the filters is drawn by TypeScript (templrx.External) from counts that Go passes in.",
 }

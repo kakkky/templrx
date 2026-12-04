@@ -84,3 +84,10 @@ func TestCompileRejectsConditionalState(t *testing.T) {
 		t.Errorf("error has no position: %v", err)
 	}
 }
+
+func TestCompileRejectsUnstorablePersist(t *testing.T) {
+	_, err := compiler.Compile(load(t, "badpersist"), jsruntime.Shims{})
+	if err == nil || !strings.Contains(err.Error(), "templrx.Persist cannot store func(): functions cannot be stored") {
+		t.Fatalf("err = %v", err)
+	}
+}

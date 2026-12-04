@@ -1,0 +1,8 @@
+package badpersist
+
+import "github.com/kakkky/templrx"
+
+templ Callback(onDone func()) {
+	{{ cb := templrx.Persist(onDone) }}
+	<b { templrx.OnClick(func() { cb() })... }>hi</b>
+}

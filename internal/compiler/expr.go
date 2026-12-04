@@ -629,6 +629,47 @@ func propsDecoder(sig *types.Signature) string {
 	return "(p) => [" + strings.Join(parts, ", ") + "]"
 }
 
+// storable reports whether values of t survive a JSON round trip, which
+// templrx.Persist relies on.
+func storable(t types.Type) error {
+	return storableDepth(t, 0)
+}
+
+func storableDepth(t types.Type, depth int) error {
+	if depth > 16 {
+		return nil
+	}
+	switch u := t.Underlying().(type) {
+	case *types.Basic:
+		return nil
+	case *types.Slice:
+		return storableDepth(u.Elem(), depth+1)
+	case *types.Array:
+		return storableDepth(u.Elem(), depth+1)
+	case *types.Map:
+		if !isString(u.Key()) && !isInteger(u.Key()) {
+			return fmt.Errorf("map keys must be strings or integers")
+		}
+		return storableDepth(u.Elem(), depth+1)
+	case *types.Pointer:
+		return storableDepth(u.Elem(), depth+1)
+	case *types.Struct:
+		for i := range u.NumFields() {
+			if err := storableDepth(u.Field(i).Type(), depth+1); err != nil {
+				return fmt.Errorf("field %s: %w", u.Field(i).Name(), err)
+			}
+		}
+		return nil
+	case *types.Signature:
+		return fmt.Errorf("functions cannot be stored")
+	case *types.Chan:
+		return fmt.Errorf("channels cannot be stored")
+	case *types.Interface:
+		return fmt.Errorf("interface values cannot be stored")
+	}
+	return fmt.Errorf("unsupported type")
+}
+
 // decoder returns a JS function expression converting JSON to t, or "" when
 // JSON already has the right shape.
 func decoder(t types.Type, depth int) string {

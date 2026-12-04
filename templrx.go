@@ -22,8 +22,14 @@ func State[T any](initial T) T {
 	return initial
 }
 
-// Persist is like State, but the value survives page navigation within the
-// same browser tab.
+// Persist is like State, but the value is kept in the browser tab's
+// sessionStorage: it survives page navigation and reloads in the same tab, and
+// starts from initial in a new tab.
+//
+// The value must survive a JSON round trip: no functions, channels, or
+// interfaces, and map keys must be strings or integers. The server always
+// renders the initial value, so the stored value appears once the component
+// hydrates.
 func Persist[T any](initial T) T {
 	return initial
 }

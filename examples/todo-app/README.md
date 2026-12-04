@@ -47,5 +47,5 @@ make run        # templ generate + templrx generate + go run
 - `presentation/view/pages/about_page.templ`: `templrx.Frame`; "Next tip" reloads only the tip box.
 
 Try: pick the "Active" filter, add a todo, toggle one, delete one. The filter stays, and only the
-changed row travels over the wire. Then open About and come back: the filter is still there
-(`Persist`).
+changed row travels over the wire. Then open About and come back, or reload: the filter is still
+there (`Persist` keeps it in the tab's `sessionStorage`).
