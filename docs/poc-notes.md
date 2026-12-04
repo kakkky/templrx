@@ -14,6 +14,26 @@ Everything here is open to change.
   `jsruntime` (embedded JS runtime, shims, vendored Turbo), `bundle` (esbuild), `tsgen`,
   `generate` (orchestration).
 
+## hotwire-go
+
+- templrx builds its Turbo-related server pieces on hotwire-go (`turbo` package): the meta tags in
+  `Head`, `Frame` / `Lazy`, and `Hub` (stream broker, SSE handler, session middleware, signed
+  `<turbo-stream-source>`). hotwire-go v0.4.0 moved the Redis broker into `turbo/redisbroker`, so
+  importing templrx does not pull in go-redis.
+- The Turbo JS itself stays vendored in the bundle (not hotwire-go's CDN `ScriptImport`), because
+  the runtime imports Turbo's `morphChildren`. Keep the vendored version equal to hotwire-go's
+  `turboVersion` (both 8.0.23).
+- `Hub.Push` is the component-centric push from the brainstorm: it renders the component and
+  broadcasts `<turbo-stream action="replace" method="morph" targets="templrx-component[data-name=…][data-props]">`.
+  The runtime cancels Turbo's morph of the root and re-renders with the new props, so state is kept.
+  Components are addressed by name, so no DOM ids are involved; only hydrated roots receive pushes.
+- `Frame`, `Lazy`, and `Subscribe` are server-only. Using them inside a browser component is a
+  compile error, because content Turbo loads into a frame is not Go state and would be morphed away
+  by the next render.
+- Responses fetched by `Lazy` / `Frame` must be HTML. A bare fragment rendered by templ is sniffed
+  as `text/plain` and ignored by Turbo, so the example renders full pages (which is the intended
+  style anyway).
+
 ## Deviations from the brainstorm
 
 - `State` is a generic function `func State[T any](initial T) T`, not a type alias. A type alias
@@ -47,7 +67,8 @@ Hydration of server HTML, `State` / `Persist` / `OnClick` / `OnInput` / `OnSubmi
 stateful components, plain templ components compiled on demand, Go helpers with `slices`,
 `strconv`, `strings`, `unicode/utf8`, an External with children calling back into Go (native drag
 and drop), TS type generation (checked with `tsc`), form round trips keeping state, Persist across
-navigation, idempotent regeneration, and the minified bundle.
+navigation, idempotent regeneration, the minified bundle, pushes to another tab (keeping its filter
+and its half-typed input), a lazy frame, and frame navigation.
 
 ## Known gaps
 

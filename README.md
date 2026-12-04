@@ -29,6 +29,8 @@ templ Counter(start int) {
 - **No JSON APIs.** Talk to the server with plain HTML forms and links. Responses are HTML, applied
   with morphing ([Turbo](https://turbo.hotwired.dev) is bundled and hidden), and components keep
   their state across it.
+- **Live updates without client code.** Push new props to every open page from a handler; components
+  re-render and keep their local state.
 - **Drop-in.** Add `templrx generate` after `templ generate` and one line to your layout.
 - **TypeScript when you need it.** Wrap JS libraries as *Externals*; their props types are generated
   from the Go signature.
@@ -103,6 +105,41 @@ templ NewTodoForm(maxLength int) {
 Use forms and links. After a form redirects back (303), the page is morphed and components that are
 still on the page keep their state while receiving new props from the server.
 
+### Partial navigation and lazy loading
+
+```templ
+@templrx.Frame("comments") {
+	… <a href="/posts/1?page=2">Older</a>   // only this Frame is replaced
+}
+
+@templrx.Lazy("stats", "/stats") {
+	<p>Loading…</p>                           // replaced by Frame("stats") from /stats
+}
+```
+
+The server keeps rendering full pages; the browser takes the Frame with the same id out of the
+response. Frames are server-side markup: put browser components inside a Frame, not the other way
+around.
+
+### Live updates
+
+```go
+hub := templrx.NewHub() // templrx.WithStreamBroker(redisbroker.NewStreamBroker(rdb)) for several processes
+mux.Handle(hub.Path(), hub.Handler())
+handler := hub.Middleware(mux)
+
+// in a handler or a worker
+hub.Push(ctx, "todos", components.TodoBoard(vm))
+```
+
+```templ
+@templrx.Subscribe(ctx, "todos")
+```
+
+`Push` sends new props to every instance of the component on pages subscribed to the channel. The
+components re-render in place and keep their state, exactly like after a form round trip. Updates
+travel over server-sent events; subscriptions are signed and bound to the browser session.
+
 ### Externals (TypeScript)
 
 When you need a JS library or a browser API that templrx does not expose, declare an External:
@@ -161,6 +198,9 @@ templrx dev [-o dir] package                watch .templ/.go/.ts, regenerate, re
 4. In the browser, the custom element hydrates: it runs the compiled component with the decoded
    props, morphs the result into the DOM, and delegates events to the Go closures.
 
+Turbo-related server pieces (meta tags, frames, streams, SSE, signed subscriptions) are built on
+[hotwire-go](https://github.com/kakkky/hotwire-go). You never use Turbo concepts directly.
+
 ## Supported Go in browser components
 
 Supported: basic types, structs, slices, arrays, maps, pointers to structs, closures, methods on
@@ -179,7 +219,8 @@ backing array; integers are JS numbers (no overflow wrapping, 53-bit precision).
 
 [`examples/todo-app`](./examples/todo-app) is a small todo app with a layered layout, showing
 state, persisted state, nested components, plain templ components compiled on demand, an External
-written in TypeScript, and form round trips.
+written in TypeScript, form round trips, live updates across tabs, a lazy frame, and a frame that
+navigates on its own.
 
 ```sh
 cd examples/todo-app
@@ -192,5 +233,4 @@ This is a PoC. See [docs/brainstorm.md](./docs/brainstorm.md) for the design dir
 [docs/poc-notes.md](./docs/poc-notes.md) for the decisions made while building the PoC.
 
 Next up: keys for lists, goroutines (structured to the component lifetime), event functions
-generated from WebIDL, typed browser API bindings, browser reload in `templrx dev`, and
-component-centric wrappers for lazy loading and server push.
+generated from WebIDL, typed browser API bindings, and browser reload in `templrx dev`.
