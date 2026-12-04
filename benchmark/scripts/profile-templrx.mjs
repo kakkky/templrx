@@ -1,9 +1,9 @@
 // CPU profile of one templrx operation, aggregated by function (self time), to see where the time goes.
-// Usage: node scripts/profile-templrx.mjs [select|replace|swap|parent]
+// Usage: node scripts/profile-templrx.mjs [select|replace|swap|remove|clear|parent]
 import { launchChrome, startTemplrx, url } from "./lib.mjs";
 
 const op = process.argv[2] ?? "select";
-const clicks = { select: "#tbody > tr:nth-child(2) a.lbl", replace: "#run", swap: "#swaprows", parent: "#bump" };
+const clicks = { select: "#tbody > tr:nth-child(2) a.lbl", replace: "#run", swap: "#swaprows", remove: "#tbody > tr:nth-child(2) a.remove", clear: "#clear", parent: "#bump" };
 
 const server = await startTemplrx(8090);
 const browser = await launchChrome();
