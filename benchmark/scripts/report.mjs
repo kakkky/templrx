@@ -40,6 +40,12 @@ console.log(`| operation | script | total |`);
 console.log(`| --- | ---: | ---: |`);
 for (const [op, r] of Object.entries(child.ops)) console.log(`| ${op} | ${f1(r.script.median)} | ${f1(r.total.median)} |`);
 
+const hydrate = load("hydrate.json");
+console.log(`\n#### templrx: hydration of a server-rendered table (${hydrate.rows.toLocaleString("en")} rows, median ms, ${hydrate.samples} samples)\n`);
+console.log(`| page | script | layout | style |`);
+console.log(`| --- | ---: | ---: | ---: |`);
+for (const [name, r] of Object.entries(hydrate.pages)) console.log(`| ${name} | ${f1(r.script)} | ${f1(r.layout)} | ${f1(r.style)} |`);
+
 const size = load("size.json");
 console.log(`\n#### bundle size (KB)\n`);
 console.log(`| app | Counter raw | Counter gzip | Counter brotli | Bench raw | Bench gzip | Bench brotli |`);

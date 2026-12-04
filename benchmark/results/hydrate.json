@@ -1,0 +1,18 @@
+{
+	"samples": 10,
+	"rows": 1000,
+	"pages": {
+		"templrx table (hydrates)": {
+			"script": 6.6095,
+			"layout": 12.309999999999999,
+			"style": 4.3205,
+			"task": 54.13549999999999
+		},
+		"plain templ table (same bundle)": {
+			"script": 2.2615,
+			"layout": 12.341000000000001,
+			"style": 4.4075,
+			"task": 47.039
+		}
+	}
+}

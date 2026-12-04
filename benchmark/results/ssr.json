@@ -3,27 +3,27 @@
 	"results": {
 		"Go html/template": {
 			"10": {
-				"usPerOp": 13.941,
+				"usPerOp": 14.116,
 				"bytes": 1608,
 				"allocBytes": 3881,
 				"allocs": 186
 			},
 			"1000": {
-				"usPerOp": 1412.457,
+				"usPerOp": 1423.657,
 				"bytes": 159815,
-				"allocBytes": 390158,
+				"allocBytes": 390160,
 				"allocs": 20730
 			}
 		},
 		"Go templ": {
 			"10": {
-				"usPerOp": 1.858,
+				"usPerOp": 1.877,
 				"bytes": 1608,
 				"allocBytes": 856,
 				"allocs": 54
 			},
 			"1000": {
-				"usPerOp": 207.241,
+				"usPerOp": 209.855,
 				"bytes": 159815,
 				"allocBytes": 84808,
 				"allocs": 7796
@@ -31,65 +31,65 @@
 		},
 		"Go templ + templrx": {
 			"10": {
-				"usPerOp": 3.853,
-				"bytes": 2124,
-				"allocBytes": 2395,
-				"allocs": 78
+				"usPerOp": 4.881,
+				"bytes": 2324,
+				"allocBytes": 2715,
+				"allocs": 88
 			},
 			"1000": {
-				"usPerOp": 365.661,
-				"bytes": 199826,
-				"allocBytes": 263702,
-				"allocs": 8823
+				"usPerOp": 467.629,
+				"bytes": 219826,
+				"allocBytes": 295750,
+				"allocs": 9823
 			}
 		},
 		"Node react": {
 			"10": {
-				"usPerOp": 13.42278866597466,
+				"usPerOp": 13.474758357549979,
 				"bytes": 1608
 			},
 			"1000": {
-				"usPerOp": 1317.6433904259989,
+				"usPerOp": 1324.2460834068843,
 				"bytes": 159815
 			}
 		},
 		"Node preact": {
 			"10": {
-				"usPerOp": 11.588637632398273,
+				"usPerOp": 11.665379774940119,
 				"bytes": 1608
 			},
 			"1000": {
-				"usPerOp": 1130.219931073446,
+				"usPerOp": 1134.2896347826083,
 				"bytes": 159815
 			}
 		},
 		"Node vue": {
 			"10": {
-				"usPerOp": 4.429934193700811,
+				"usPerOp": 4.463338465543918,
 				"bytes": 1624
 			},
 			"1000": {
-				"usPerOp": 118.01456472994768,
+				"usPerOp": 119.6389509092359,
 				"bytes": 159831
 			}
 		},
 		"Node svelte": {
 			"10": {
-				"usPerOp": 1.5281941400841714,
+				"usPerOp": 1.5090356695183638,
 				"bytes": 1640
 			},
 			"1000": {
-				"usPerOp": 131.68478690251504,
+				"usPerOp": 130.88469047203563,
 				"bytes": 159847
 			}
 		},
 		"Node solid": {
 			"10": {
-				"usPerOp": 2.869016305366522,
+				"usPerOp": 2.9139791343301553,
 				"bytes": 1761
 			},
 			"1000": {
-				"usPerOp": 166.1625173082249,
+				"usPerOp": 166.7703307392996,
 				"bytes": 176708
 			}
 		}
