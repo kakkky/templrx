@@ -5742,25 +5742,51 @@ var Buffer2 = class {
   }
 };
 var rootContext = { Err: () => null, Value: () => null, children: null };
+var nextInstanceId = 0;
 var Instance = class _Instance {
-  constructor(root, path) {
+  constructor(root, parent, path) {
+    this.id = nextInstanceId++;
     this.root = root;
+    this.parent = parent;
     this.path = path;
     this.states = [];
     this.children = /* @__PURE__ */ new Map();
     this.cursor = 0;
     this.childCounts = /* @__PURE__ */ new Map();
     this.seen = /* @__PURE__ */ new Set();
+    this.handlers = [];
+    this.externals = [];
+    this.disposed = false;
+    root.instances.set(this.id, this);
+    this.inner = null;
+    this.ctx = null;
   }
-  begin() {
+  begin(r, inner, ctx) {
     this.cursor = 0;
     this.childCounts = /* @__PURE__ */ new Map();
     this.seen = /* @__PURE__ */ new Set();
+    this.inner = inner;
+    this.ctx = ctx;
+    this.nextHandlers = [];
+    this.nextExternals = [];
+    r.rendered.push(this);
+  }
+  commit() {
+    this.handlers = this.nextHandlers;
+    this.externals = this.nextExternals;
   }
   end() {
-    for (const key of this.children.keys()) {
-      if (!this.seen.has(key)) this.children.delete(key);
+    for (const [key, c] of this.children) {
+      if (!this.seen.has(key)) {
+        this.children.delete(key);
+        c.dispose();
+      }
     }
+  }
+  dispose() {
+    this.disposed = true;
+    this.root.instances.delete(this.id);
+    for (const c of this.children.values()) c.dispose();
   }
   // Child components are identified by name and call order within the
   // parent, like hooks. TODO: keys for lists.
@@ -5771,25 +5797,29 @@ var Instance = class _Instance {
     this.seen.add(key);
     let c = this.children.get(key);
     if (!c) {
-      c = new _Instance(this.root, `${this.path}/${key}`);
+      c = new _Instance(this.root, this, `${this.path}/${key}`);
       this.children.set(key, c);
     }
     return c;
   }
+  isWithin(other) {
+    for (let i = this.parent; i; i = i.parent) if (i === other) return true;
+    return false;
+  }
 };
 var _value;
 var State = class {
-  constructor(value, root) {
+  constructor(value, instance) {
     __privateAdd(this, _value);
     __privateSet(this, _value, value);
-    this.root = root;
+    this.instance = instance;
   }
   get value() {
     return __privateGet(this, _value);
   }
   set value(x) {
     __privateSet(this, _value, x);
-    this.root.schedule();
+    this.instance.root.schedule(this.instance);
   }
 };
 _value = new WeakMap();
@@ -5802,7 +5832,7 @@ function currentInstance(what) {
 function state(init) {
   const inst = currentInstance("templrx.State");
   const i = inst.cursor++;
-  if (i >= inst.states.length) inst.states.push(new State(init(), inst.root));
+  if (i >= inst.states.length) inst.states.push(new State(init(), inst));
   return inst.states[i];
 }
 function persist(init, decode) {
@@ -5813,11 +5843,11 @@ function persist(init, decode) {
     let s2 = persisted.get(key);
     if (!s2) {
       const stored = readPersisted(key, decode);
-      s2 = new State(stored.found ? stored.value : init(), inst.root);
+      s2 = new State(stored.found ? stored.value : init(), inst);
       s2.storageKey = key;
       persisted.set(key, s2);
     }
-    s2.root = inst.root;
+    s2.instance = inst;
     inst.states.push(s2);
   }
   const s = inst.states[i];
@@ -5844,9 +5874,10 @@ function writePersisted(s) {
 }
 function eventAttrs(type, handler) {
   if (rendering === null) return /* @__PURE__ */ new Map();
-  const id = rendering.handlers.push(handler) - 1;
+  const inst = currentInstance("an event handler");
+  const i = inst.nextHandlers.push(handler) - 1;
   rendering.eventTypes.add(type);
-  return /* @__PURE__ */ new Map([[`data-rx-on-${type}`, String(id)]]);
+  return /* @__PURE__ */ new Map([[`data-rx-on-${type}`, `${inst.id}.${i}`]]);
 }
 function Component(name, _props, inner) {
   return {
@@ -5855,8 +5886,8 @@ function Component(name, _props, inner) {
       if (r === null) throw new Error(`templrx: ${name} rendered outside of a templrx root`);
       const isRoot = r.stack.length === 0;
       const inst = isRoot ? r.root.instance : r.stack[r.stack.length - 1].child(name);
-      if (!isRoot) w.WriteString(`<templrx-component data-name="${EscapeString(name)}">`);
-      inst.begin();
+      if (!isRoot) w.WriteString(`<templrx-component data-name="${EscapeString(name)}" data-rx-id="${inst.id}">`);
+      inst.begin(r, inner, ctx);
       r.stack.push(inst);
       let err;
       try {
@@ -5877,7 +5908,10 @@ function External(name, _src, hasChildren, names, ...values) {
       const props = {};
       names.forEach((n, i) => props[n] = values[i]);
       let attrs = ` data-name="${EscapeString(name)}"`;
-      if (rendering !== null) attrs += ` data-rx-ext="${rendering.externals.push(props) - 1}"`;
+      if (rendering !== null) {
+        const inst = currentInstance("templrx.External");
+        attrs += ` data-rx-ext="${inst.id}.${inst.nextExternals.push(props) - 1}"`;
+      }
       if (hasChildren) attrs += " data-children";
       w.WriteString(`<templrx-external${attrs}>`);
       if (hasChildren) {
@@ -5894,9 +5928,9 @@ var Root = class {
     this.el = el;
     this.name = el.getAttribute("data-name");
     this.definition = components.get(this.name);
-    this.instance = new Instance(this, this.name);
-    this.handlers = [];
-    this.externalProps = [];
+    this.instances = /* @__PURE__ */ new Map();
+    this.instance = new Instance(this, null, this.name);
+    this.dirty = /* @__PURE__ */ new Set();
     this.scheduled = false;
     this.alive = true;
     this.setProps(el.getAttribute("data-props"));
@@ -5923,25 +5957,56 @@ var Root = class {
       this.el.removeEventListener(type, this.onCapture, true);
     }
   }
-  // Renders are batched into a macrotask, after the current event has
-  // finished dispatching. This lets e.g. Turbo read a form before a submit
-  // handler's state change clears it.
-  schedule() {
-    if (this.scheduled || !this.alive) return;
+  // lookup resolves "<instance id>.<index>" to the instance and the index.
+  lookup(ref) {
+    const dot = ref.indexOf(".");
+    const inst = this.instances.get(Number(ref.slice(0, dot)));
+    return inst && [inst, Number(ref.slice(dot + 1))];
+  }
+  // schedule renders inst (the root's instance by default) again. Renders
+  // are batched into a macrotask, after the current event has finished
+  // dispatching. This lets e.g. Turbo read a form before a submit handler's
+  // state change clears it.
+  schedule(inst = this.instance) {
+    if (!this.alive) return;
+    this.dirty.add(inst);
+    if (this.scheduled) return;
     this.scheduled = true;
     setTimeout(() => {
       this.scheduled = false;
-      if (this.alive) this.render();
+      if (this.alive) this.flush();
     }, 0);
   }
+  // flush renders the dirty instances. An instance whose ancestor is also
+  // dirty is rendered by that ancestor.
+  flush() {
+    const dirty = [...this.dirty];
+    this.dirty.clear();
+    if (dirty.includes(this.instance)) return this.render();
+    for (const inst of dirty) {
+      if (inst.disposed || dirty.some((other) => inst.isWithin(other))) continue;
+      const el = this.el.querySelector(`templrx-component[data-rx-id="${inst.id}"]`);
+      if (!el || !inst.inner) return this.render();
+      this.renderInto(el, [inst], (w) => inst.inner.Render(inst.ctx, w), inst);
+    }
+  }
+  // render renders the whole root with its props.
   render() {
+    this.dirty.clear();
+    this.renderInto(this.el, [], (w) => this.definition.fn(...this.props).Render(rootContext, w), this.instance);
+  }
+  // renderInto renders into el, starting with stack as the component stack,
+  // and morphs the result into el.
+  renderInto(el, stack, renderFn, inst) {
     const buf = new Buffer2();
     const prev = rendering;
-    rendering = { root: this, stack: [], handlers: [], externals: [], persisted: /* @__PURE__ */ new Set(), eventTypes: /* @__PURE__ */ new Set() };
+    rendering = { root: this, stack, persisted: /* @__PURE__ */ new Set(), eventTypes: /* @__PURE__ */ new Set(), rendered: [] };
     const r = rendering;
     let err;
     try {
-      err = this.definition.fn(...this.props).Render(rootContext, buf);
+      if (stack.length > 0) inst.begin(r, inst.inner, inst.ctx);
+      err = renderFn(buf);
+      if (stack.length > 0) inst.end();
     } finally {
       rendering = prev;
     }
@@ -5949,46 +6014,45 @@ var Root = class {
       console.error(`templrx: rendering ${this.name}:`, err.Error ? err.Error() : err);
       return;
     }
-    this.handlers = r.handlers;
-    this.externalProps = r.externals;
+    for (const i of r.rendered) i.commit();
     this.listen(r.eventTypes);
     for (const s of r.persisted) writePersisted(s);
-    morph(this.el, buf.s);
-    this.syncExternals();
+    morph(el, buf.s);
+    this.syncExternals(el);
   }
   dispatch(e) {
     const target = e.target instanceof Element ? e.target : e.target?.parentElement;
     if (target?.closest("templrx-slot, templrx-component[data-props]") !== this.el) return;
     const attr = `data-rx-on-${e.type}`;
-    let handled = false;
     for (let node = e.target; node; node = node.parentNode) {
       if (node.nodeType === Node.ELEMENT_NODE && node.hasAttribute(attr)) {
-        const handler = this.handlers[Number(node.getAttribute(attr))];
+        const [inst, i] = this.lookup(node.getAttribute(attr)) ?? [];
+        const handler = inst?.handlers[i];
         if (handler) {
           handler(e);
-          handled = true;
+          this.schedule(inst);
         }
         if (e.cancelBubble) break;
       }
       if (!e.bubbles || node === this.el) break;
     }
-    if (handled) this.schedule();
   }
-  syncExternals() {
-    for (const el of this.el.querySelectorAll("templrx-external[data-rx-ext]")) {
+  syncExternals(scope) {
+    for (const el of scope.querySelectorAll("templrx-external[data-rx-ext]")) {
       if (el.closest("templrx-slot, templrx-component[data-props]") !== this.el) continue;
-      const props = this.externalProps[Number(el.getAttribute("data-rx-ext"))];
-      if (props) updateExternal(el, this.callbacksRerender(props));
+      const [inst, i] = this.lookup(el.getAttribute("data-rx-ext")) ?? [];
+      const props = inst?.externals[i];
+      if (props) updateExternal(el, this.callbacksRerender(props, inst));
     }
   }
-  // Go functions passed to an External re-render the root after being
-  // called from TS.
-  callbacksRerender(props) {
+  // Go functions passed to an External re-render the component that
+  // rendered the External after being called from TS.
+  callbacksRerender(props, inst) {
     const out = {};
     for (const [k, v] of Object.entries(props)) {
       out[k] = typeof v === "function" ? (...args) => {
         const result = v(...args);
-        this.schedule();
+        this.schedule(inst);
         return result;
       } : v;
     }

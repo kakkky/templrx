@@ -17,7 +17,8 @@ templ Filter() {
 ```
 
 - Declare with `{{ x := templrx.State(initial) }}` and change with plain assignment.
-  Assigning re-renders the component.
+  Assigning re-renders the component, with the components it renders. Its parent and siblings
+  are not rendered again.
 - Call `State` at the top level of the component body: not inside `if`, `for`, or a closure.
   The compiler rejects other placements.
 - State is not sent from the server. The initial value is computed again in the browser.
@@ -58,7 +59,7 @@ There is one handler per DOM event that fires at elements (`OnClick`, `OnInput`,
   type.
 - Nullable strings and numbers read as `""` / `0`.
 
-After a handler runs the component re-renders, even if no state changed. Re-renders happen right
+After a handler runs the component that rendered it re-renders, even if no state changed. Re-renders happen right
 after the event finishes dispatching, so a form submission still sends the values from before a
 handler cleared them.
 
@@ -76,6 +77,11 @@ Props are the function arguments.
 Components can render other components. A child's state is kept by its name and call order
 within the parent. There are no keys yet, so state can move to another item when a list is
 reordered.
+
+A child whose own state changes re-renders alone, so a list of child components with their own
+state stays cheap to update. To change what the parent shows, assign to the parent's state (e.g.
+through a func prop); changing a value the parent owns in place (through a pointer prop) does not
+re-render the parent.
 
 Plain templ components and Go helper functions called by a component are compiled too. See
 `go-subset` for what they may use.
