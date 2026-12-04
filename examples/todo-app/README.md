@@ -33,7 +33,7 @@ make run        # templ generate + templrx generate + go run
 | `TodoBoard` | `presentation/view/components/todo_board.templ` | `templrx.Persist` (the filter survives navigating to About and back), local reorder state derived from server props, plain Go helpers compiled to JS |
 | `DeleteButton` | `presentation/view/components/delete_button.templ` | a stateful component nested inside another one |
 | `TodoRow` | `presentation/view/components/todo_row.templ` | a plain templ component: rendered on the server, and compiled to JS only because `TodoBoard` uses it |
-| `TodosPage` | `presentation/view/pages/todos_page.templ` | `templrx.Subscribe` for live updates, `templrx.Lazy` loading `/stats` |
+| `TodosPage` | `presentation/view/pages/todos_page.templ` | `templrx.Lazy` loading `/stats` |
 | `AboutPage` | `presentation/view/pages/about_page.templ` | `templrx.Frame`: "Next tip" reloads only the tip box |
 | `Sortable` | `presentation/view/components/sortable.templ` + `sortable.ts` | an External: drag and drop in TypeScript reports moves to a Go closure; the TS props type comes from the Go signature |
 
@@ -41,5 +41,5 @@ Toggling, deleting, adding, and saving the order are ordinary HTML forms handled
 `presentation/handler`. After the redirect, the page is morphed and every component on
 it keeps its state (try: pick the "Active" filter, then add a todo).
 
-After each change, the handler also calls `hub.Push`, so other tabs showing the list update right
-away and keep their own filter. Open two tabs to see it.
+Toggling is different: `TodoHandler.Toggle` answers with `templrx.Rerender(components.TodoBoard(...))`
+instead of a redirect, so only the board receives new props.

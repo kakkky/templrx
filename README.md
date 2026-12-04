@@ -29,8 +29,8 @@ templ Counter(start int) {
 - **No JSON APIs.** Talk to the server with plain HTML forms and links. Responses are HTML, applied
   with morphing ([Turbo](https://turbo.hotwired.dev) is bundled and hidden), and components keep
   their state across it.
-- **Live updates without client code.** Push new props to every open page from a handler; components
-  re-render and keep their local state.
+- **Server-driven updates without client code.** A handler can answer with new props for a
+  component; it re-renders and keeps its local state.
 - **Drop-in.** Add `templrx generate` after `templ generate` and one line to your layout.
 - **TypeScript when you need it.** Wrap JS libraries as *Externals*; their props types are generated
   from the Go signature.
@@ -121,33 +121,25 @@ The server keeps rendering full pages; the browser takes the Frame with the same
 response. Frames are server-side markup: put browser components inside a Frame, not the other way
 around.
 
-### Live updates
+### Updating a component from the server
 
 ```go
-hub := templrx.NewHub() // templrx.WithStreamBroker(redisbroker.NewStreamBroker(rdb)) for several processes
-mux.Handle(hub.Path(), hub.Handler())
-handler := hub.Middleware(mux)
-
-// in a handler or a worker
-hub.Push(ctx, "todos", components.TodoBoard(vm))
+func (h *Handler) Toggle(w http.ResponseWriter, r *http.Request) {
+	// ...update the data...
+	turbo.StreamHeader(w)
+	templrx.Rerender(components.TodoBoard(vm)).Render(r.Context(), w)
+}
 ```
 
-```templ
-@templrx.Subscribe(ctx, "todos")
-```
-
-`Push` sends new props to every instance of the component on pages subscribed to the channel. The
-components re-render in place and keep their state, exactly like after a form round trip. Updates
-travel over server-sent events; subscriptions are signed and bound to the browser session.
-
-`Push` is built on `templrx.Rerender(component)`, a Turbo Stream that sends new props to the
-component. Use it directly to answer a form submission without a redirect
-(`turbo.StreamHeader(w)` then `templrx.Rerender(c).Render(ctx, w)`).
+`templrx.Rerender(component)` is a Turbo Stream that sends new props to every instance of the
+component on the page. The instances re-render in place and keep their state, exactly like after a
+redirect back. Return it from a form submission as above, or deliver it any other way Turbo Streams
+can travel (for example over server-sent events with
+[hotwire-go](https://github.com/kakkky/hotwire-go)).
 
 Sending new props is the only way the server changes a component: its DOM is derived from props
-and state. Around components, any Turbo Stream action of
-[hotwire-go](https://github.com/kakkky/hotwire-go) works with DOM ids, and appended HTML may
-contain components, which hydrate on insertion.
+and state. Around components, any Turbo Stream action of hotwire-go works with DOM ids, and
+appended HTML may contain components, which hydrate on insertion.
 
 ### Externals (TypeScript)
 
@@ -207,8 +199,9 @@ templrx dev [-o dir] package                watch .templ/.go/.ts, regenerate, re
 4. In the browser, the custom element hydrates: it runs the compiled component with the decoded
    props, morphs the result into the DOM, and delegates events to the Go closures.
 
-Turbo-related server pieces (meta tags, frames, streams, SSE, signed subscriptions) are built on
-[hotwire-go](https://github.com/kakkky/hotwire-go). You never use Turbo concepts directly.
+Turbo-related server pieces (meta tags, frames, streams) are built on
+[hotwire-go](https://github.com/kakkky/hotwire-go). templrx does not deliver anything over SSE or
+WebSockets itself.
 
 ## Supported Go in browser components
 
@@ -228,8 +221,8 @@ backing array; integers are JS numbers (no overflow wrapping, 53-bit precision).
 
 [`examples/todo-app`](./examples/todo-app) is a small todo app with a layered layout, showing
 state, persisted state, nested components, plain templ components compiled on demand, an External
-written in TypeScript, form round trips, live updates across tabs, a lazy frame, and a frame that
-navigates on its own.
+written in TypeScript, form round trips, a form answered with new props (`Rerender`), a lazy frame,
+and a frame that navigates on its own.
 
 ```sh
 cd examples/todo-app

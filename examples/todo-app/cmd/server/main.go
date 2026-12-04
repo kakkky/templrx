@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/kakkky/templrx"
-
 	"github.com/kakkky/templrx/examples/todo-app/adapter/repository"
 	"github.com/kakkky/templrx/examples/todo-app/driver/httpserver"
 	"github.com/kakkky/templrx/examples/todo-app/presentation/handler"
@@ -16,12 +14,11 @@ import (
 
 func main() {
 	repo := repository.NewTodoRepository("Read the templrx brainstorm notes", "Write a component in Go", "Ship the PoC")
-	hub := templrx.NewHub()
-	todo := handler.NewTodoHandler(usecase.NewTodoUsecase(repo), hub)
+	todo := handler.NewTodoHandler(usecase.NewTodoUsecase(repo))
 
 	addr := ":" + cmp.Or(os.Getenv("PORT"), "8080")
 	slog.Info("listening", "addr", addr)
-	if err := http.ListenAndServe(addr, httpserver.NewHandler(todo, hub)); err != nil {
+	if err := http.ListenAndServe(addr, httpserver.NewHandler(todo)); err != nil {
 		slog.Error("server stopped", "err", err)
 		os.Exit(1)
 	}

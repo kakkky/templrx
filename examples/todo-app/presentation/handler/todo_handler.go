@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/kakkky/hotwire-go/turbo"
 	"github.com/kakkky/templrx"
 
 	"github.com/kakkky/templrx/examples/todo-app/domain"
@@ -18,12 +19,11 @@ import (
 )
 
 type TodoHandler struct {
-	uc  *usecase.TodoUsecase
-	hub *templrx.Hub
+	uc *usecase.TodoUsecase
 }
 
-func NewTodoHandler(uc *usecase.TodoUsecase, hub *templrx.Hub) *TodoHandler {
-	return &TodoHandler{uc: uc, hub: hub}
+func NewTodoHandler(uc *usecase.TodoUsecase) *TodoHandler {
+	return &TodoHandler{uc: uc}
 }
 
 func (h *TodoHandler) Index(w http.ResponseWriter, r *http.Request) {
@@ -41,11 +41,32 @@ func (h *TodoHandler) Create(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	h.changed(w, r)
+	redirectHome(w, r)
 }
 
+// Toggle answers with new props for TodoBoard instead of a redirect, so only
+// the board re-renders (it keeps its filter and order like after a redirect).
 func (h *TodoHandler) Toggle(w http.ResponseWriter, r *http.Request) {
-	h.withID(w, r, h.uc.Toggle)
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if err := h.uc.Toggle(r.Context(), id); err != nil && !errors.Is(err, domain.ErrTodoNotFound) {
+		serverError(w, err)
+		return
+	}
+	if !turbo.IsStreamRequest(r) {
+		redirectHome(w, r)
+		return
+	}
+	todos, err := h.uc.List(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	turbo.StreamHeader(w)
+	templrx.Rerender(components.TodoBoard(buildTodosPageViewModel(todos).Board)).Render(r.Context(), w)
 }
 
 func (h *TodoHandler) Delete(w http.ResponseWriter, r *http.Request) {
@@ -70,7 +91,7 @@ func (h *TodoHandler) Reorder(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	h.changed(w, r)
+	redirectHome(w, r)
 }
 
 func (h *TodoHandler) About(w http.ResponseWriter, r *http.Request) {
@@ -94,18 +115,6 @@ func (h *TodoHandler) Stats(w http.ResponseWriter, r *http.Request) {
 	pages.StatsPage(pages.StatsPageViewModel{Total: len(todos), Done: done}).Render(r.Context(), w)
 }
 
-// changed pushes the new list to every open todos page, then sends the
-// browser that made the change back to the list.
-func (h *TodoHandler) changed(w http.ResponseWriter, r *http.Request) {
-	if todos, err := h.uc.List(r.Context()); err == nil {
-		board := buildTodosPageViewModel(todos).Board
-		if err := h.hub.Push(r.Context(), pages.TodosChannel, components.TodoBoard(board)); err != nil {
-			slog.Warn("push failed", "err", err)
-		}
-	}
-	redirectHome(w, r)
-}
-
 func (h *TodoHandler) withID(w http.ResponseWriter, r *http.Request, op func(ctx context.Context, id int) error) {
 	id, err := strconv.Atoi(r.PathValue("id"))
 	if err != nil {
@@ -116,7 +125,7 @@ func (h *TodoHandler) withID(w http.ResponseWriter, r *http.Request, op func(ctx
 		serverError(w, err)
 		return
 	}
-	h.changed(w, r)
+	redirectHome(w, r)
 }
 
 func buildTodosPageViewModel(todos []domain.Todo) pages.TodosPageViewModel {

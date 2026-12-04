@@ -12,12 +12,8 @@ type TodosPageViewModel struct {
 	Board          components.TodoBoardViewModel
 }
 
-// TodosChannel is the channel todos pages subscribe to for live updates.
-const TodosChannel = "todos"
-
 templ TodosPage(vm TodosPageViewModel) {
 	@layout.Base("Todos") {
-		@templrx.Subscribe(ctx, TodosChannel)
 		<h1>Todos</h1>
 		@components.NewTodoForm(vm.MaxTitleLength)
 		@components.TodoBoard(vm.Board)

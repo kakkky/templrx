@@ -17,23 +17,23 @@ Everything here is open to change.
 ## hotwire-go
 
 - templrx builds its Turbo-related server pieces on hotwire-go (`turbo` package): the meta tags in
-  `Head`, `Frame` / `Lazy`, and `Hub` (stream broker, SSE handler, session middleware, signed
-  `<turbo-stream-source>`). hotwire-go v0.4.0 moved the Redis broker into `turbo/redisbroker`, so
-  importing templrx does not pull in go-redis.
+  `Head`, `Frame` / `Lazy`, and the Turbo Stream of `Rerender`. hotwire-go v0.4.0 moved the Redis
+  broker into `turbo/redisbroker`, so importing templrx does not pull in go-redis.
 - The Turbo JS itself stays vendored in the bundle (not hotwire-go's CDN `ScriptImport`), because
   the runtime imports Turbo's `morphChildren`. Keep the vendored version equal to hotwire-go's
   `turboVersion` (both 8.0.23).
-- `Hub.Push` is the component-centric push from the brainstorm: it renders the component and
-  broadcasts `<turbo-stream action="replace" method="morph" targets="templrx-component[data-name=…][data-props]">`.
+- Delivery (SSE, brokers, sessions) is not templrx's job: templrx is about reactive UI. An earlier
+  `Hub` that wrapped hotwire-go's SSE broadcasting was removed. Push with hotwire-go directly:
+  `turbo.Broadcast(ctx, sb, ch, templrx.Rerender(c))`.
+- `Rerender(component)` broadcasts nothing; it only builds
+  `<turbo-stream action="replace" method="morph" targets="templrx-component[data-name=…][data-props]">`.
   The runtime cancels Turbo's morph of the root and re-renders with the new props, so state is kept.
-  Components are addressed by name, so no DOM ids are involved; only hydrated roots receive pushes.
-- `Hub.Push` is a thin delivery of `Rerender(component)`, which builds the Turbo Stream alone, so it
-  can also be sent as a form response or over hotwire-go's `StreamSSEWriter`.
+  Components are addressed by name, so no DOM ids are involved; only hydrated roots receive it.
 - The server changes a component only by sending new props (`Rerender`). Turbo Stream actions
   that edit DOM (append, remove, ...) are for the DOM around components; inside a component they
   would be undone by the next render. Appending HTML that contains a component hydrates it, and
   removing it tears it down (checked in the browser).
-- `Frame`, `Lazy`, and `Subscribe` are server-only. Using them inside a browser component is a
+- `Frame` and `Lazy` are server-only. Using them inside a browser component is a
   compile error, because content Turbo loads into a frame is not Go state and would be morphed away
   by the next render.
 - Responses fetched by `Lazy` / `Frame` must be HTML. A bare fragment rendered by templ is sniffed
@@ -73,8 +73,9 @@ Hydration of server HTML, `State` / `Persist` / `OnClick` / `OnInput` / `OnSubmi
 stateful components, plain templ components compiled on demand, Go helpers with `slices`,
 `strconv`, `strings`, `unicode/utf8`, an External with children calling back into Go (native drag
 and drop), TS type generation (checked with `tsc`), form round trips keeping state, Persist across
-navigation, idempotent regeneration, the minified bundle, pushes to another tab (keeping its filter
-and its half-typed input), a lazy frame, and frame navigation.
+navigation, idempotent regeneration, the minified bundle, a form answered with `Rerender`, a lazy
+frame, and frame navigation. (An earlier SSE push also kept another tab's filter and half-typed
+input; it is the same `Rerender` path.)
 
 ## Open ideas
 

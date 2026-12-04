@@ -18,7 +18,7 @@ import (
 
 var tips = []string{
 	"Pick a filter, open the About page, and come back: the filter is still there (templrx.Persist).",
-	"Open the todo list in two tabs. Changes in one show up in the other, and each keeps its own filter (templrx.Hub).",
+	"Toggling a todo answers with new props for the list instead of a redirect (templrx.Rerender).",
 	"Drag a todo to reorder it. The drag and drop is TypeScript; the order is Go state (templrx.External).",
 }
 
