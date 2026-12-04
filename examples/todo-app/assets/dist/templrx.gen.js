@@ -5730,14 +5730,21 @@ function registerExternal(name, setup) {
 var rendering = null;
 var Buffer2 = class {
   constructor() {
-    __publicField(this, "s", "");
+    __publicField(this, "parts", [""]);
+  }
+  WriteStatic(x) {
+    const p = this.parts;
+    if (p.length % 2 === 1) p.push("");
+    p.push(x);
   }
   WriteString(x) {
-    this.s += x;
+    const p = this.parts;
+    if (p.length % 2 === 0) p[p.length - 1] += x;
+    else p.push(x);
     return [x.length, null];
   }
   Write(b) {
-    this.s += new TextDecoder().decode(new Uint8Array(b));
+    this.WriteString(new TextDecoder().decode(new Uint8Array(b)));
     return [b.length, null];
   }
 };
@@ -5763,6 +5770,7 @@ var Instance = class _Instance {
     this.inner = null;
     this.ctx = null;
     this.props = null;
+    this.patch = null;
   }
   begin(r, inner, ctx) {
     this.cursor = 0;
@@ -5959,6 +5967,7 @@ function Component(name, props, inner) {
           return null;
         }
         inst.props = snapshot;
+        inst.patch = null;
         w.WriteString(`${open}>`);
       }
       inst.begin(r, inner, ctx);
@@ -6005,6 +6014,7 @@ var Root = class {
     this.instances = /* @__PURE__ */ new Map();
     this.instance = new Instance(this, null, this.name);
     this.dirty = /* @__PURE__ */ new Set();
+    this.changed = /* @__PURE__ */ new Set();
     this.scheduled = false;
     this.alive = true;
     this.setProps(el.getAttribute("data-props"));
@@ -6047,10 +6057,14 @@ var Root = class {
   // schedule renders inst (the root's instance by default) again. Renders
   // are batched into a macrotask, after the current event has finished
   // dispatching. This lets e.g. Turbo read a form before a submit handler's
-  // state change clears it.
-  schedule(inst = this.instance) {
+  // state change clears it. changed tells a state change apart from a render
+  // after a handler (or an External's callback) that may not have changed
+  // state; the latter morphs, so that the DOM is realigned with Go state
+  // (e.g. after a library moved elements).
+  schedule(inst = this.instance, changed = true) {
     if (!this.alive) return;
     this.dirty.add(inst);
+    if (changed) this.changed.add(inst);
     if (this.scheduled) return;
     this.scheduled = true;
     setTimeout(() => {
@@ -6063,6 +6077,8 @@ var Root = class {
   flush() {
     const dirty = new Set(this.dirty);
     this.dirty.clear();
+    for (const inst of dirty) if (!this.changed.has(inst)) inst.patch = null;
+    this.changed.clear();
     if (dirty.has(this.instance)) return this.render(dirty);
     for (const inst of dirty) {
       if (inst.disposed || [...dirty].some((other) => inst.isWithin(other))) continue;
@@ -6075,10 +6091,12 @@ var Root = class {
   // keep their DOM if their props did not change.
   render(dirty = /* @__PURE__ */ new Set()) {
     this.dirty.clear();
+    this.changed.clear();
     this.renderInto(this.el, [], (w) => this.definition.fn(...this.props).Render(rootContext, w), this.instance, dirty);
   }
   // renderInto renders into el, starting with stack as the component stack,
-  // and morphs the result into el.
+  // and applies the result to el: by patching the changed values when the
+  // markup has the same structure as last time, else by morphing.
   renderInto(el, stack, renderFn, inst, dirty) {
     const buf = new Buffer2();
     const prev = rendering;
@@ -6099,11 +6117,16 @@ var Root = class {
     for (const i of r.rendered) i.commit();
     this.listen(r.eventTypes);
     for (const s of r.persisted) writePersisted(s);
-    morph(el, buf.s);
-    for (const missing of el.querySelectorAll("templrx-component[data-rx-skip]")) {
-      missing.removeAttribute("data-rx-skip");
-      const child = this.instances.get(Number(missing.getAttribute("data-rx-id")));
-      if (child?.inner) this.renderInto(missing, [child], (w) => child.inner.Render(child.ctx, w), child, /* @__PURE__ */ new Set());
+    for (let a = inst.parent; a; a = a.parent) a.patch = null;
+    if (!patch(el, inst, buf.parts)) {
+      inst.patch = null;
+      morph(el, buf.parts.join(""));
+      inst.patch = { parts: buf.parts, holes: null };
+      for (const missing of el.querySelectorAll("templrx-component[data-rx-skip]")) {
+        missing.removeAttribute("data-rx-skip");
+        const child = this.instances.get(Number(missing.getAttribute("data-rx-id")));
+        if (child?.inner) this.renderInto(missing, [child], (w) => child.inner.Render(child.ctx, w), child, /* @__PURE__ */ new Set());
+      }
     }
     this.syncExternals(el);
   }
@@ -6117,7 +6140,7 @@ var Root = class {
         const h = inst?.handlersOf(node, scope).find((h2) => h2.type === e.type);
         if (h) {
           h.handler(e);
-          this.schedule(inst);
+          this.schedule(inst, false);
         }
         if (e.cancelBubble) break;
       }
@@ -6139,7 +6162,7 @@ var Root = class {
     for (const [k, v] of Object.entries(props)) {
       out[k] = typeof v === "function" ? (...args) => {
         const result = v(...args);
-        this.schedule(inst);
+        this.schedule(inst, false);
         return result;
       } : v;
     }
@@ -6151,6 +6174,241 @@ function morph(el, html) {
   template.innerHTML = html;
   removeStaleIds(el, template.content);
   Idiomorph.morph(el, template.content, { morphStyle: "innerHTML", callbacks: { beforeNodeMorphed } });
+}
+function patch(el, inst, parts) {
+  const last = inst.patch;
+  if (last === null || last.parts.length !== parts.length) return false;
+  const old = last.parts;
+  for (let i = 0; i < parts.length; i += 2) if (parts[i] !== old[i]) return false;
+  const changed = [];
+  for (let i = 1; i < parts.length; i += 2) {
+    if (parts[i] === old[i]) continue;
+    if (old[i - 1].endsWith(' id="') || /(^|\s)id=/.test(parts[i]) || /(^|\s)id=/.test(old[i])) return false;
+    changed.push(i);
+  }
+  if (changed.length > 0) {
+    last.holes ?? (last.holes = mapHoles(old));
+    const targets = /* @__PURE__ */ new Set();
+    for (const i of changed) {
+      const target = last.holes[i];
+      if (target === null) return false;
+      targets.add(target);
+    }
+    for (const target of targets) if (!target.apply(el, old, parts)) return false;
+  }
+  inst.patch = { parts, holes: last.holes };
+  return true;
+}
+var voidElements = /* @__PURE__ */ new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+var rawTextElements = /* @__PURE__ */ new Set(["script", "style", "textarea", "title"]);
+var formControls = /* @__PURE__ */ new Set(["input", "textarea", "select", "option"]);
+function mapHoles(parts) {
+  const holes = new Array(parts.length).fill(null);
+  const stack = [{ node: null, count: 0, tag: null }];
+  let state2 = "text";
+  let tag = null;
+  let run = null;
+  let lt = null;
+  let buf = "";
+  let rawName = "";
+  const top = () => stack[stack.length - 1];
+  const endRun = (at) => {
+    if (run === null) return;
+    const parent = top();
+    run.parent = parent.node;
+    run.index = parent.count++;
+    run.end = at;
+    run = null;
+  };
+  for (let i = 0; i < parts.length; i++) {
+    const s = parts[i];
+    const startState = state2;
+    const startTag = tag;
+    let sawTag = false;
+    let j = 0;
+    while (j < s.length) {
+      switch (state2) {
+        case "text": {
+          const k = s.indexOf("<", j);
+          if (run === null && k !== j) run = { kind: "text", start: [i, j], parent: null, index: -1, end: null, node: null };
+          if (k === -1) {
+            j = s.length;
+            break;
+          }
+          endRun([i, k]);
+          lt = [i, k];
+          state2 = "open";
+          sawTag = true;
+          j = k + 1;
+          break;
+        }
+        case "open": {
+          const c = s[j++];
+          if (c === "/") {
+            state2 = "end";
+            buf = "";
+          } else if (c === "!") {
+            state2 = "comment";
+            buf = "";
+          } else {
+            const parent = top();
+            tag = { kind: "attr", name: c, parent: parent.node, index: parent.count++, start: lt, end: null, node: null };
+            state2 = "name";
+          }
+          break;
+        }
+        case "name": {
+          const c = s[j];
+          if (c === ">" || c === "/" || c === " " || c === "	" || c === "\n") {
+            tag.name = tag.name.toLowerCase();
+            state2 = "attr";
+          } else {
+            tag.name += c;
+            j++;
+          }
+          break;
+        }
+        case "attr": {
+          const c = s[j++];
+          if (c === '"') state2 = "dq";
+          else if (c === "'") state2 = "sq";
+          else if (c === ">") {
+            tag.end = [i, j];
+            const closed = (j >= 2 ? s[j - 2] : parts[i - 1]?.at(-1)) === "/";
+            state2 = "text";
+            if (!voidElements.has(tag.name) && !closed) {
+              stack.push({ node: tag, count: 0, tag: tag.name });
+              if (rawTextElements.has(tag.name)) {
+                state2 = "raw";
+                rawName = tag.name;
+                buf = "";
+              }
+            }
+            tag = null;
+          }
+          break;
+        }
+        case "dq":
+        case "sq": {
+          const k = s.indexOf(state2 === "dq" ? '"' : "'", j);
+          if (k === -1) j = s.length;
+          else {
+            j = k + 1;
+            state2 = "attr";
+          }
+          break;
+        }
+        case "end": {
+          const k = s.indexOf(">", j);
+          buf += s.slice(j, k === -1 ? s.length : k);
+          if (k === -1) j = s.length;
+          else {
+            const name = buf.trim().toLowerCase();
+            const at = stack.findLastIndex((f) => f.tag === name);
+            if (at > 0) stack.length = at;
+            state2 = "text";
+            j = k + 1;
+          }
+          break;
+        }
+        case "comment":
+        case "raw": {
+          buf += s[j++];
+          const done = state2 === "comment" ? buf.endsWith("-->") || !buf.startsWith("--") && buf.endsWith(">") : buf.toLowerCase().endsWith(`</${rawName}>`);
+          if (done) {
+            if (state2 === "comment" || buf.length > rawName.length + 3) top().count++;
+            if (state2 === "raw") stack.pop();
+            state2 = "text";
+          }
+          break;
+        }
+      }
+    }
+    if (i % 2 === 0) continue;
+    if (startState === "text" && state2 === "text" && !sawTag && run !== null) holes[i] = run;
+    else if ((startState === "attr" || startState === "dq" || startState === "sq") && startTag !== null && startTag === tag) holes[i] = startTag;
+  }
+  endRun([parts.length - 1, Infinity]);
+  for (let i = 1; i < holes.length; i += 2) {
+    const h = holes[i];
+    if (h !== null) holes[i] = h.kind === "text" ? textTarget(h) : attrTarget(h);
+  }
+  return holes;
+}
+function textTarget(run) {
+  return {
+    apply(el, old, next) {
+      if (run.node === null) {
+        const node = nodeOf(el, run);
+        if (!(node instanceof Text) || node.data !== decodeEntities(joinRange(old, run.start, run.end))) return false;
+        run.node = node;
+      }
+      const text = decodeEntities(joinRange(next, run.start, run.end));
+      if (text === null || text === "") return false;
+      if (run.node.data !== text) run.node.data = text;
+      return true;
+    }
+  };
+}
+function attrTarget(tag) {
+  return {
+    apply(el, _old, next) {
+      if (tag.node === null) {
+        const node = nodeOf(el, tag);
+        if (!(node instanceof Element) || node.localName.toLowerCase() !== tag.name) return false;
+        tag.node = node;
+      }
+      return applyAttributes(tag.node, joinRange(next, tag.start, tag.end));
+    }
+  };
+}
+function nodeOf(el, at) {
+  if (at.parent === null) return el.childNodes[at.index] ?? null;
+  const parent = at.parent.node ?? (at.parent.node = nodeOf(el, at.parent));
+  if (!(parent instanceof Element) || parent.localName.toLowerCase() !== at.parent.name) return null;
+  return parent.childNodes[at.index] ?? null;
+}
+function joinRange(parts, [i0, j0], [i1, j1]) {
+  if (i0 === i1) return parts[i0].slice(j0, j1);
+  let out = parts[i0].slice(j0);
+  for (let i = i0 + 1; i < i1; i++) out += parts[i];
+  return out + parts[i1].slice(0, j1);
+}
+function applyAttributes(el, html) {
+  if (formControls.has(el.localName)) return false;
+  const attrs = parseAttributes(html);
+  if (attrs === null || (attrs.get("id") ?? null) !== el.getAttribute("id")) return false;
+  for (const { name } of [...el.attributes]) if (!attrs.has(name)) el.removeAttribute(name);
+  for (const [name, value] of attrs) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+  return true;
+}
+function parseAttributes(html) {
+  const attrs = /* @__PURE__ */ new Map();
+  const re = /\s+([^\s"'>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  const body = html.replace(/^<[^\s>\/]+/, "").replace(/\/?>$/, "");
+  let m;
+  let end = 0;
+  while ((m = re.exec(body)) !== null) {
+    const value = decodeEntities(m[2] ?? m[3] ?? m[4] ?? "");
+    if (value === null) return null;
+    const name = m[1].toLowerCase();
+    if (!attrs.has(name)) attrs.set(name, value);
+    end = re.lastIndex;
+  }
+  if (body.slice(end).trim() !== "") return null;
+  return attrs;
+}
+var entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\xA0" };
+function decodeEntities(s) {
+  if (!s.includes("&")) return s;
+  let unknown = false;
+  const out = s.replace(/&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g, (m, ref) => {
+    if (ref[0] === "#") return String.fromCodePoint(ref[1] === "x" || ref[1] === "X" ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10));
+    if (ref in entities) return entities[ref];
+    unknown = true;
+    return m;
+  });
+  return unknown ? null : out;
 }
 function removeStaleIds(el, next) {
   const ids = /* @__PURE__ */ new Set();
@@ -6322,7 +6580,8 @@ function ReleaseBuffer() {
   return null;
 }
 function WriteString(w, _index, s) {
-  w.WriteString(s);
+  if (w.WriteStatic) w.WriteStatic(s);
+  else w.WriteString(s);
   return null;
 }
 

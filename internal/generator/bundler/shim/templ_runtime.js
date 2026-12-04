@@ -12,7 +12,10 @@ export function ReleaseBuffer() {
 	return null;
 }
 
+// templ writes the literal HTML of a template through WriteString. The
+// runtime's buffer keeps it apart from dynamic output (see WriteStatic).
 export function WriteString(w, _index, s) {
-	w.WriteString(s);
+	if (w.WriteStatic) w.WriteStatic(s);
+	else w.WriteString(s);
 	return null;
 }

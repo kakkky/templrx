@@ -44,14 +44,26 @@ export function registerExternal(name, setup) {
 // variable is enough.
 let rendering = null;
 
+// Buffer collects a render as alternating parts: even indices hold the
+// literal HTML of templates (written by templ through WriteStatic), odd ones
+// the dynamic output between them (values, attributes, raw HTML). Literals are
+// kept as they are, not joined, so that comparing them with the last render
+// compares the same string constants.
 class Buffer {
-	s = "";
+	parts = [""];
+	WriteStatic(x) {
+		const p = this.parts;
+		if (p.length % 2 === 1) p.push("");
+		p.push(x);
+	}
 	WriteString(x) {
-		this.s += x;
+		const p = this.parts;
+		if (p.length % 2 === 0) p[p.length - 1] += x;
+		else p.push(x);
 		return [x.length, null];
 	}
 	Write(b) {
-		this.s += new TextDecoder().decode(new Uint8Array(b));
+		this.WriteString(new TextDecoder().decode(new Uint8Array(b)));
 		return [b.length, null];
 	}
 }
@@ -88,6 +100,7 @@ class Instance {
 		this.inner = null;
 		this.ctx = null;
 		this.props = null; // snapshot of the last props, if they can be compared
+		this.patch = null; // the last render's parts and hole map, while they describe the DOM
 	}
 
 	begin(r, inner, ctx) {
@@ -339,6 +352,7 @@ export function Component(name, props, inner) {
 					return null;
 				}
 				inst.props = snapshot;
+				inst.patch = null;
 				w.WriteString(`${open}>`);
 			}
 			inst.begin(r, inner, ctx);
@@ -389,6 +403,7 @@ class Root {
 		this.instances = new Map(); // id -> Instance
 		this.instance = new Instance(this, null, this.name);
 		this.dirty = new Set();
+		this.changed = new Set(); // dirty because state was assigned
 		this.scheduled = false;
 		this.alive = true;
 		this.setProps(el.getAttribute("data-props"));
@@ -441,10 +456,14 @@ class Root {
 	// schedule renders inst (the root's instance by default) again. Renders
 	// are batched into a macrotask, after the current event has finished
 	// dispatching. This lets e.g. Turbo read a form before a submit handler's
-	// state change clears it.
-	schedule(inst = this.instance) {
+	// state change clears it. changed tells a state change apart from a render
+	// after a handler (or an External's callback) that may not have changed
+	// state; the latter morphs, so that the DOM is realigned with Go state
+	// (e.g. after a library moved elements).
+	schedule(inst = this.instance, changed = true) {
 		if (!this.alive) return;
 		this.dirty.add(inst);
+		if (changed) this.changed.add(inst);
 		if (this.scheduled) return;
 		this.scheduled = true;
 		setTimeout(() => {
@@ -458,6 +477,8 @@ class Root {
 	flush() {
 		const dirty = new Set(this.dirty);
 		this.dirty.clear();
+		for (const inst of dirty) if (!this.changed.has(inst)) inst.patch = null;
+		this.changed.clear();
 		if (dirty.has(this.instance)) return this.render(dirty);
 		for (const inst of dirty) {
 			if (inst.disposed || [...dirty].some((other) => inst.isWithin(other))) continue;
@@ -471,11 +492,13 @@ class Root {
 	// keep their DOM if their props did not change.
 	render(dirty = new Set()) {
 		this.dirty.clear();
+		this.changed.clear();
 		this.renderInto(this.el, [], (w) => this.definition.fn(...this.props).Render(rootContext, w), this.instance, dirty);
 	}
 
 	// renderInto renders into el, starting with stack as the component stack,
-	// and morphs the result into el.
+	// and applies the result to el: by patching the changed values when the
+	// markup has the same structure as last time, else by morphing.
 	renderInto(el, stack, renderFn, inst, dirty) {
 		const buf = new Buffer();
 		const prev = rendering;
@@ -498,13 +521,20 @@ class Root {
 		// Saving after each render also catches in-place mutations
 		// (e.g. items[i].Done = true) that bypass the State setter.
 		for (const s of r.persisted) writePersisted(s);
-		morph(el, buf.s);
-		// A skipped child whose DOM morph could not keep (it was not where
-		// expected) is rendered now.
-		for (const missing of el.querySelectorAll("templrx-component[data-rx-skip]")) {
-			missing.removeAttribute("data-rx-skip");
-			const child = this.instances.get(Number(missing.getAttribute("data-rx-id")));
-			if (child?.inner) this.renderInto(missing, [child], (w) => child.inner.Render(child.ctx, w), child, new Set());
+		// The parts of the ancestors' last renders no longer describe this
+		// subtree.
+		for (let a = inst.parent; a; a = a.parent) a.patch = null;
+		if (!patch(el, inst, buf.parts)) {
+			inst.patch = null;
+			morph(el, buf.parts.join(""));
+			inst.patch = { parts: buf.parts, holes: null };
+			// A skipped child whose DOM morph could not keep (it was not where
+			// expected) is rendered now.
+			for (const missing of el.querySelectorAll("templrx-component[data-rx-skip]")) {
+				missing.removeAttribute("data-rx-skip");
+				const child = this.instances.get(Number(missing.getAttribute("data-rx-id")));
+				if (child?.inner) this.renderInto(missing, [child], (w) => child.inner.Render(child.ctx, w), child, new Set());
+			}
 		}
 		this.syncExternals(el);
 	}
@@ -526,7 +556,7 @@ class Root {
 					h.handler(e);
 					// Re-render even if no state changed, so the DOM is realigned
 					// with Go state (e.g. after a library moved elements).
-					this.schedule(inst);
+					this.schedule(inst, false);
 				}
 				if (e.cancelBubble) break;
 			}
@@ -552,7 +582,7 @@ class Root {
 				typeof v === "function"
 					? (...args) => {
 							const result = v(...args);
-							this.schedule(inst);
+							this.schedule(inst, false);
 							return result;
 						}
 					: v;
@@ -570,6 +600,283 @@ function morph(el, html) {
 	template.innerHTML = html;
 	removeStaleIds(el, template.content);
 	Idiomorph.morph(el, template.content, { morphStyle: "innerHTML", callbacks: { beforeNodeMorphed } });
+}
+
+// ---- patching ----
+
+// patch applies a render whose literal HTML is the same as last time by
+// changing only the dynamic parts that differ: text and attribute values. This
+// skips parsing and morphing, which cost most of a render of a large
+// component. It returns false when the render has to be morphed: the
+// structure changed, a changed part is not a plain text or attribute value, an
+// id changed (morphing moves elements by id), or the DOM is not where the last
+// render put it.
+function patch(el, inst, parts) {
+	const last = inst.patch;
+	if (last === null || last.parts.length !== parts.length) return false;
+	const old = last.parts;
+	for (let i = 0; i < parts.length; i += 2) if (parts[i] !== old[i]) return false;
+	const changed = [];
+	for (let i = 1; i < parts.length; i += 2) {
+		if (parts[i] === old[i]) continue;
+		if (old[i - 1].endsWith(' id="') || /(^|\s)id=/.test(parts[i]) || /(^|\s)id=/.test(old[i])) return false;
+		changed.push(i);
+	}
+	if (changed.length > 0) {
+		last.holes ??= mapHoles(old);
+		const targets = new Set();
+		for (const i of changed) {
+			const target = last.holes[i];
+			if (target === null) return false;
+			targets.add(target);
+		}
+		// A failed target leaves the others applied; the morph that follows
+		// then finishes from there.
+		for (const target of targets) if (!target.apply(el, old, parts)) return false;
+	}
+	inst.patch = { parts, holes: last.holes };
+	return true;
+}
+
+const voidElements = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]);
+const rawTextElements = new Set(["script", "style", "textarea", "title"]);
+const formControls = new Set(["input", "textarea", "select", "option"]);
+
+// mapHoles reads parts (a render) as the browser parses HTML and finds, for
+// each dynamic part, the text node or the element whose start tag it is in.
+// A part that is neither within one text node nor within one start tag maps
+// to null. Nodes are found (and checked against the DOM) when a target is
+// applied.
+function mapHoles(parts) {
+	const holes = new Array(parts.length).fill(null);
+	const stack = [{ node: null, count: 0, tag: null }];
+	let state = "text"; // text | open | name | attr | dq | sq | end | comment | raw
+	let tag = null; // the start tag being read
+	let run = null; // the text being read
+	let lt = null; // position of the last "<"
+	let buf = "";
+	let rawName = "";
+	const top = () => stack[stack.length - 1];
+	const endRun = (at) => {
+		if (run === null) return;
+		const parent = top();
+		run.parent = parent.node;
+		run.index = parent.count++;
+		run.end = at;
+		run = null;
+	};
+
+	for (let i = 0; i < parts.length; i++) {
+		const s = parts[i];
+		const startState = state;
+		const startTag = tag;
+		let sawTag = false;
+		let j = 0;
+		while (j < s.length) {
+			switch (state) {
+				case "text": {
+					const k = s.indexOf("<", j);
+					if (run === null && k !== j) run = { kind: "text", start: [i, j], parent: null, index: -1, end: null, node: null };
+					if (k === -1) {
+						j = s.length;
+						break;
+					}
+					endRun([i, k]);
+					lt = [i, k];
+					state = "open";
+					sawTag = true;
+					j = k + 1;
+					break;
+				}
+				case "open": {
+					const c = s[j++];
+					if (c === "/") {
+						state = "end";
+						buf = "";
+					} else if (c === "!") {
+						state = "comment";
+						buf = "";
+					} else {
+						const parent = top();
+						tag = { kind: "attr", name: c, parent: parent.node, index: parent.count++, start: lt, end: null, node: null };
+						state = "name";
+					}
+					break;
+				}
+				case "name": {
+					const c = s[j];
+					if (c === ">" || c === "/" || c === " " || c === "\t" || c === "\n") {
+						tag.name = tag.name.toLowerCase();
+						state = "attr";
+					} else {
+						tag.name += c;
+						j++;
+					}
+					break;
+				}
+				case "attr": {
+					const c = s[j++];
+					if (c === '"') state = "dq";
+					else if (c === "'") state = "sq";
+					else if (c === ">") {
+						tag.end = [i, j];
+						const closed = (j >= 2 ? s[j - 2] : parts[i - 1]?.at(-1)) === "/";
+						state = "text";
+						if (!voidElements.has(tag.name) && !closed) {
+							stack.push({ node: tag, count: 0, tag: tag.name });
+							if (rawTextElements.has(tag.name)) {
+								state = "raw";
+								rawName = tag.name;
+								buf = "";
+							}
+						}
+						tag = null;
+					}
+					break;
+				}
+				case "dq":
+				case "sq": {
+					const k = s.indexOf(state === "dq" ? '"' : "'", j);
+					if (k === -1) j = s.length;
+					else {
+						j = k + 1;
+						state = "attr";
+					}
+					break;
+				}
+				case "end": {
+					const k = s.indexOf(">", j);
+					buf += s.slice(j, k === -1 ? s.length : k);
+					if (k === -1) j = s.length;
+					else {
+						const name = buf.trim().toLowerCase();
+						const at = stack.findLastIndex((f) => f.tag === name);
+						if (at > 0) stack.length = at;
+						state = "text";
+						j = k + 1;
+					}
+					break;
+				}
+				case "comment":
+				case "raw": {
+					buf += s[j++];
+					const done = state === "comment" ? buf.endsWith("-->") || (!buf.startsWith("--") && buf.endsWith(">")) : buf.toLowerCase().endsWith(`</${rawName}>`);
+					if (done) {
+						if (state === "comment" || buf.length > rawName.length + 3) top().count++;
+						if (state === "raw") stack.pop();
+						state = "text";
+					}
+					break;
+				}
+			}
+		}
+		if (i % 2 === 0) continue;
+		// A dynamic part maps to a text node if it stays inside one, and to an
+		// element if it stays inside its start tag.
+		if (startState === "text" && state === "text" && !sawTag && run !== null) holes[i] = run;
+		else if ((startState === "attr" || startState === "dq" || startState === "sq") && startTag !== null && startTag === tag) holes[i] = startTag;
+	}
+	endRun([parts.length - 1, Infinity]);
+	for (let i = 1; i < holes.length; i += 2) {
+		const h = holes[i];
+		if (h !== null) holes[i] = h.kind === "text" ? textTarget(h) : attrTarget(h);
+	}
+	return holes;
+}
+
+function textTarget(run) {
+	return {
+		apply(el, old, next) {
+			if (run.node === null) {
+				const node = nodeOf(el, run);
+				if (!(node instanceof Text) || node.data !== decodeEntities(joinRange(old, run.start, run.end))) return false;
+				run.node = node;
+			}
+			const text = decodeEntities(joinRange(next, run.start, run.end));
+			// An empty text is no node at all: the structure changed.
+			if (text === null || text === "") return false;
+			if (run.node.data !== text) run.node.data = text;
+			return true;
+		},
+	};
+}
+
+function attrTarget(tag) {
+	return {
+		apply(el, _old, next) {
+			if (tag.node === null) {
+				const node = nodeOf(el, tag);
+				if (!(node instanceof Element) || node.localName.toLowerCase() !== tag.name) return false;
+				tag.node = node;
+			}
+			return applyAttributes(tag.node, joinRange(next, tag.start, tag.end));
+		},
+	};
+}
+
+// nodeOf finds the node at the position mapHoles recorded (index among its
+// parent's child nodes, up to el).
+function nodeOf(el, at) {
+	if (at.parent === null) return el.childNodes[at.index] ?? null;
+	const parent = at.parent.node ?? (at.parent.node = nodeOf(el, at.parent));
+	if (!(parent instanceof Element) || parent.localName.toLowerCase() !== at.parent.name) return null;
+	return parent.childNodes[at.index] ?? null;
+}
+
+// joinRange returns the text of parts from position [part, offset] up to
+// [part, offset].
+function joinRange(parts, [i0, j0], [i1, j1]) {
+	if (i0 === i1) return parts[i0].slice(j0, j1);
+	let out = parts[i0].slice(j0);
+	for (let i = i0 + 1; i < i1; i++) out += parts[i];
+	return out + parts[i1].slice(0, j1);
+}
+
+// applyAttributes sets the attributes of el to those of the start tag in
+// html, like morphing would. Form controls are morphed instead (their value
+// is a property), and so is a change of id, which tells morphing to move the
+// element instead.
+function applyAttributes(el, html) {
+	if (formControls.has(el.localName)) return false;
+	const attrs = parseAttributes(html);
+	if (attrs === null || (attrs.get("id") ?? null) !== el.getAttribute("id")) return false;
+	for (const { name } of [...el.attributes]) if (!attrs.has(name)) el.removeAttribute(name);
+	for (const [name, value] of attrs) if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+	return true;
+}
+
+// parseAttributes reads the attributes of a start tag ("<name ...>").
+function parseAttributes(html) {
+	const attrs = new Map();
+	const re = /\s+([^\s"'>\/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+	const body = html.replace(/^<[^\s>\/]+/, "").replace(/\/?>$/, "");
+	let m;
+	let end = 0;
+	while ((m = re.exec(body)) !== null) {
+		const value = decodeEntities(m[2] ?? m[3] ?? m[4] ?? "");
+		if (value === null) return null;
+		const name = m[1].toLowerCase();
+		if (!attrs.has(name)) attrs.set(name, value);
+		end = re.lastIndex;
+	}
+	if (body.slice(end).trim() !== "") return null;
+	return attrs;
+}
+
+const entities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+// decodeEntities decodes the character references templ writes. It returns
+// null for named references it does not know; those are morphed.
+function decodeEntities(s) {
+	if (!s.includes("&")) return s;
+	let unknown = false;
+	const out = s.replace(/&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g, (m, ref) => {
+		if (ref[0] === "#") return String.fromCodePoint(ref[1] === "x" || ref[1] === "X" ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10));
+		if (ref in entities) return entities[ref];
+		unknown = true;
+		return m;
+	});
+	return unknown ? null : out;
 }
 
 // Idiomorph never reuses an element whose id is gone from the new content (it
