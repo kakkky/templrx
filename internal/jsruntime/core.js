@@ -258,6 +258,9 @@ class Root {
 		const event = wrapEvent(e, () => (stopped = true));
 		let handled = false;
 		for (let node = e.target; node; node = node.parentNode) {
+			// Inside a slot, elements belong to the server or to the
+			// components hydrated there.
+			if (node.localName === "templrx-slot") return;
 			if (node.nodeType === Node.ELEMENT_NODE && node.hasAttribute(attr)) {
 				const handler = this.handlers[Number(node.getAttribute(attr))];
 				if (handler) {
@@ -275,6 +278,7 @@ class Root {
 
 	syncExternals() {
 		for (const el of this.el.querySelectorAll("templrx-external[data-rx-ext]")) {
+			if (el.closest("templrx-slot, templrx-component[data-props]") !== this.el) continue;
 			const props = this.externalProps[Number(el.getAttribute("data-rx-ext"))];
 			if (props) updateExternal(el, this.callbacksRerender(props));
 		}
@@ -311,9 +315,13 @@ function morph(el, html) {
 	}
 }
 
-// The contents of an External without children belong to TS, so morph leaves
-// them alone and only carries over the attributes templrx uses.
+// The contents of an External without children belong to TS and those of a
+// slot to the server, so morph leaves them alone and only carries over the
+// attributes templrx uses.
 function keepExternalContents(current, next) {
+	if (next && current instanceof Element && current.localName === "templrx-slot") {
+		return false;
+	}
 	if (next && current instanceof Element && current.localName === "templrx-external" && !current.hasAttribute("data-children")) {
 		for (const attr of ["data-name", "data-rx-ext"]) {
 			const v = next.getAttribute(attr);
@@ -403,8 +411,9 @@ function unmountExternal(el) {
 
 class ComponentElement extends HTMLElement {
 	connectedCallback() {
-		// Nested components are rendered by their root.
-		if (this.parentElement?.closest("templrx-component")) return;
+		// Nested components are rendered by their root, unless a slot
+		// separates them from it.
+		if (this.parentElement?.closest("templrx-component, templrx-slot")?.localName === "templrx-component") return;
 		if (roots.has(this) || !this.hasAttribute("data-props")) return;
 		hydrate(this);
 	}
@@ -422,7 +431,7 @@ class ComponentElement extends HTMLElement {
 class ExternalElement extends HTMLElement {
 	connectedCallback() {
 		// Inside a component, the root mounts it after rendering.
-		if (this.closest("templrx-component")) return;
+		if (this.closest("templrx-component, templrx-slot")?.localName === "templrx-component") return;
 		if (mountedExternals.has(this)) return;
 		updateExternal(this, JSON.parse(this.getAttribute("data-props") ?? "{}"));
 	}
@@ -455,11 +464,16 @@ document.addEventListener("turbo:before-morph-element", (e) => {
 			root.setProps(props);
 		}
 		root.render();
+		// A page refresh also brings new slot contents; Rerender does not.
+		for (const nextSlot of next.querySelectorAll("templrx-slot[id]:not([data-rx-keep])")) {
+			const slot = el.querySelector(`templrx-slot[id="${CSS.escape(nextSlot.id)}"]`);
+			if (slot) morphChildren(slot, nextSlot);
+		}
 		return;
 	}
 
 	const m = mountedExternals.get(el);
-	if (m && !el.closest("templrx-component")) {
+	if (m && el.closest("templrx-component, templrx-slot")?.localName !== "templrx-component") {
 		const props = JSON.parse(next.getAttribute("data-props") ?? "{}");
 		if (!el.hasAttribute("data-children")) e.preventDefault();
 		updateExternal(el, props);

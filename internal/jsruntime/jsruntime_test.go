@@ -7,11 +7,13 @@ func TestShimsModule(t *testing.T) {
 	if !ok {
 		t.Fatal("templrx shim missing")
 	}
-	if !exports["OnClick"] {
-		t.Error("OnClick must be available in browser components")
+	for _, name := range []string{"OnClick", "NewSlot", "Slot", "SlotKey"} {
+		if !exports[name] {
+			t.Errorf("%s must be available in browser components", name)
+		}
 	}
 	// Server-only APIs must be rejected by the compiler.
-	for _, name := range []string{"Frame", "Lazy", "Head", "Rerender"} {
+	for _, name := range []string{"Frame", "Lazy", "Head", "Respond", "Rerender", "Append", "Prepend", "Replace", "Remove"} {
 		if exports[name] {
 			t.Errorf("%s must not be available in browser components", name)
 		}

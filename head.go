@@ -24,7 +24,7 @@ func Head(src string) templ.Component {
 				return err
 			}
 		}
-		_, err := io.WriteString(w, `<style>templrx-component,templrx-external{display:contents}</style>`+
+		_, err := io.WriteString(w, `<style>templrx-component,templrx-external,templrx-slot{display:contents}</style>`+
 			`<script type="module" src="`+templ.EscapeString(src)+`"></script>`)
 		return err
 	})

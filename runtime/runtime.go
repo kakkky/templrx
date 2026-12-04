@@ -16,6 +16,12 @@ import (
 
 type boundaryKey struct{}
 
+// WithoutBoundary returns ctx as if no component were being rendered, so that
+// components rendered with it hydrate on their own (used by templrx.Slot).
+func WithoutBoundary(ctx context.Context) context.Context {
+	return context.WithValue(ctx, boundaryKey{}, nil)
+}
+
 // Boundary wraps a component that runs in the browser. The outermost boundary
 // writes the component name and its props so that the browser runtime can
 // hydrate it. Nested boundaries are rendered by their parent in the browser,
