@@ -1,0 +1,12 @@
+package view
+
+import (
+	"strconv"
+
+	"github.com/kakkky/templrx"
+)
+
+templ Counter() {
+	{{ count := templrx.State(0) }}
+	<button id="counter" type="button" { templrx.OnClick(func() { count++ })... }>Clicked { strconv.Itoa(count) } times</button>
+}

@@ -1,0 +1,58 @@
+package view
+
+import (
+	"slices"
+	"strconv"
+
+	"github.com/kakkky/templrx"
+)
+
+templ Bench() {
+	{{ rows := templrx.State([]Row(nil)) }}
+	{{ selected := templrx.State(0) }}
+	{{ nextID := templrx.State(1) }}
+	<div class="jumbotron">
+		<button id="run" type="button" { templrx.OnClick(func() { rows = BuildRows(nextID, 1000); nextID += 1000 })... }>Create 1,000 rows</button>
+		<button id="runlots" type="button" { templrx.OnClick(func() { rows = BuildRows(nextID, 10000); nextID += 10000 })... }>Create 10,000 rows</button>
+		<button id="add" type="button" { templrx.OnClick(func() { rows = append(rows, BuildRows(nextID, 1000)...); nextID += 1000 })... }>Append 1,000 rows</button>
+		<button
+			id="update"
+			type="button"
+			{ templrx.OnClick(func() {
+				next := slices.Clone(rows)
+				for i := 0; i < len(next); i += 10 {
+					next[i] = Row{ID: next[i].ID, Label: next[i].Label + " !!!"}
+				}
+				rows = next
+			})... }
+		>Update every 10th row</button>
+		<button id="clear" type="button" { templrx.OnClick(func() { rows = nil })... }>Clear</button>
+		<button
+			id="swaprows"
+			type="button"
+			{ templrx.OnClick(func() {
+				if len(rows) > 998 {
+					next := slices.Clone(rows)
+					next[1], next[998] = next[998], next[1]
+					rows = next
+				}
+			})... }
+		>Swap Rows</button>
+	</div>
+	<table class="table">
+		<tbody id="tbody">
+			for i, r := range rows {
+				<tr id={ "r" + strconv.Itoa(r.ID) } class={ templ.KV("danger", r.ID == selected) }>
+					<td class="col-md-1">{ strconv.Itoa(r.ID) }</td>
+					<td class="col-md-4"><a class="lbl" { templrx.OnClick(func() { selected = r.ID })... }>{ r.Label }</a></td>
+					<td class="col-md-1"><a class="remove" { templrx.OnClick(func() { rows = slices.Delete(slices.Clone(rows), i, i+1) })... }>x</a></td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}
+
+templ Counter() {
+	{{ count := templrx.State(0) }}
+	<button id="counter" type="button" { templrx.OnClick(func() { count++ })... }>Clicked { strconv.Itoa(count) } times</button>
+}

@@ -1,0 +1,36 @@
+package view
+
+import "strconv"
+import "github.com/kakkky/templrx"
+
+// SSRTable is plain server-rendered templ: no templrx.
+templ SSRTable(rows []Row) {
+	<table class="table">
+		<tbody>
+			for _, r := range rows {
+				<tr id={ "r" + strconv.Itoa(r.ID) }>
+					<td class="col-md-1">{ strconv.Itoa(r.ID) }</td>
+					<td class="col-md-4"><a class="lbl">{ r.Label }</a></td>
+					<td class="col-md-1"><a class="remove">x</a></td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}
+
+// SSRTableRx is the same markup as a templrx component: the server also
+// writes the props as JSON for hydration and the event handler attributes.
+templ SSRTableRx(rows []Row) {
+	{{ selected := templrx.State(0) }}
+	<table class="table">
+		<tbody>
+			for _, r := range rows {
+				<tr id={ "r" + strconv.Itoa(r.ID) } class={ templ.KV("danger", r.ID == selected) }>
+					<td class="col-md-1">{ strconv.Itoa(r.ID) }</td>
+					<td class="col-md-4"><a class="lbl" { templrx.OnClick(func() { selected = r.ID })... }>{ r.Label }</a></td>
+					<td class="col-md-1"><a class="remove">x</a></td>
+				</tr>
+			}
+		</tbody>
+	</table>
+}

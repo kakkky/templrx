@@ -1,0 +1,97 @@
+{
+	"node": "v24.15.0",
+	"results": {
+		"Go html/template": {
+			"10": {
+				"usPerOp": 13.892,
+				"bytes": 1608,
+				"allocBytes": 3881,
+				"allocs": 186
+			},
+			"1000": {
+				"usPerOp": 1412.091,
+				"bytes": 159815,
+				"allocBytes": 390161,
+				"allocs": 20730
+			}
+		},
+		"Go templ": {
+			"10": {
+				"usPerOp": 1.836,
+				"bytes": 1608,
+				"allocBytes": 856,
+				"allocs": 54
+			},
+			"1000": {
+				"usPerOp": 205.514,
+				"bytes": 159815,
+				"allocBytes": 84808,
+				"allocs": 7796
+			}
+		},
+		"Go templ + templrx": {
+			"10": {
+				"usPerOp": 11.508,
+				"bytes": 2654,
+				"allocBytes": 12280,
+				"allocs": 240
+			},
+			"1000": {
+				"usPerOp": 1102.818,
+				"bytes": 252826,
+				"allocBytes": 1259725,
+				"allocs": 25574
+			}
+		},
+		"Node react": {
+			"10": {
+				"usPerOp": 13.114988703825135,
+				"bytes": 1608
+			},
+			"1000": {
+				"usPerOp": 1292.2901412575366,
+				"bytes": 159815
+			}
+		},
+		"Node preact": {
+			"10": {
+				"usPerOp": 11.45131716058996,
+				"bytes": 1608
+			},
+			"1000": {
+				"usPerOp": 1112.7960096439167,
+				"bytes": 159815
+			}
+		},
+		"Node vue": {
+			"10": {
+				"usPerOp": 4.442990912308291,
+				"bytes": 1624
+			},
+			"1000": {
+				"usPerOp": 118.2762287009659,
+				"bytes": 159831
+			}
+		},
+		"Node svelte": {
+			"10": {
+				"usPerOp": 1.4823097059781203,
+				"bytes": 1640
+			},
+			"1000": {
+				"usPerOp": 128.42260605282308,
+				"bytes": 159847
+			}
+		},
+		"Node solid": {
+			"10": {
+				"usPerOp": 3.066896735995264,
+				"bytes": 1761
+			},
+			"1000": {
+				"usPerOp": 261.18146966135635,
+				"bytes": 176708
+			}
+		}
+	}
+}
