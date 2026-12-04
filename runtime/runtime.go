@@ -2,14 +2,15 @@ package runtime
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"html"
 	"io"
 	"math"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/a-h/templ"
 )
@@ -55,7 +56,13 @@ func (b *component) Render(ctx context.Context, w io.Writer) error {
 		if err != nil {
 			return fmt.Errorf("templrx: props of %s: %w", b.name, err)
 		}
-		if _, err := io.WriteString(w, `<templrx-component data-name="`+html.EscapeString(b.name)+`" data-props="`+html.EscapeString(encoded)+`">`); err != nil {
+		if _, err := io.WriteString(w, `<templrx-component data-name="`+html.EscapeString(b.name)+`" data-props='`); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, encoded); err != nil {
+			return err
+		}
+		if _, err := io.WriteString(w, `'>`); err != nil {
 			return err
 		}
 		ctx = context.WithValue(ctx, parentKey{}, true)
@@ -85,7 +92,7 @@ func External(name, src string, hasChildren bool, names []string, values ...any)
 		if err != nil {
 			return fmt.Errorf("templrx: props of %s: %w", name, err)
 		}
-		open := `<templrx-external data-name="` + html.EscapeString(name) + `" data-props="` + html.EscapeString(encoded) + `"`
+		open := `<templrx-external data-name="` + html.EscapeString(name) + `" data-props='` + encoded + `'`
 		if hasChildren {
 			open += ` data-children`
 		}
@@ -105,6 +112,10 @@ func External(name, src string, hasChildren bool, names []string, values ...any)
 // encodeProps encodes Go values into the JSON shape the compiled components
 // expect. It differs from encoding/json on purpose: struct fields keep their Go
 // names (json tags are ignored) because compiled code accesses them by name.
+//
+// The result goes into a single-quoted attribute as is: strings escape ', <,
+// > and & as \u0027, \u003c, \u003e and \u0026, so the JSON contains none of
+// them and needs no HTML escaping (which turned every " into &#34;).
 func encodeProps(v any, skipFuncs bool) (string, error) {
 	var b strings.Builder
 	if err := encodeValue(&b, reflect.ValueOf(v), skipFuncs); err != nil {
@@ -126,9 +137,11 @@ func encodeValue(b *strings.Builder, v reflect.Value, skipFuncs bool) error {
 			b.WriteString("false")
 		}
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		fmt.Fprint(b, v.Int())
+		var buf [20]byte
+		b.Write(strconv.AppendInt(buf[:0], v.Int(), 10))
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
-		fmt.Fprint(b, v.Uint())
+		var buf [20]byte
+		b.Write(strconv.AppendUint(buf[:0], v.Uint(), 10))
 	case reflect.Float32, reflect.Float64:
 		f := v.Float()
 		if math.IsNaN(f) || math.IsInf(f, 0) {
@@ -137,8 +150,7 @@ func encodeValue(b *strings.Builder, v reflect.Value, skipFuncs bool) error {
 			fmt.Fprint(b, f)
 		}
 	case reflect.String:
-		s, _ := json.Marshal(v.String())
-		b.Write(s)
+		writeString(b, v.String())
 	case reflect.Slice, reflect.Array:
 		if v.Kind() == reflect.Slice && v.IsNil() {
 			b.WriteString("null")
@@ -180,8 +192,7 @@ func encodeValue(b *strings.Builder, v reflect.Value, skipFuncs bool) error {
 				b.WriteByte(',')
 			}
 			written++
-			k, _ := json.Marshal(names[i])
-			b.Write(k)
+			writeString(b, names[i])
 			b.WriteByte(':')
 			if err := encodeValue(b, val, skipFuncs); err != nil {
 				return err
@@ -195,8 +206,7 @@ func encodeValue(b *strings.Builder, v reflect.Value, skipFuncs bool) error {
 			if i > 0 {
 				b.WriteByte(',')
 			}
-			k, _ := json.Marshal(t.Field(i).Name)
-			b.Write(k)
+			writeString(b, t.Field(i).Name)
 			b.WriteByte(':')
 			if err := encodeValue(b, v.Field(i), skipFuncs); err != nil {
 				return err
@@ -219,6 +229,63 @@ func encodeValue(b *strings.Builder, v reflect.Value, skipFuncs bool) error {
 		return fmt.Errorf("unsupported prop type %s", v.Type())
 	}
 	return nil
+}
+
+// writeString writes s as a JSON string, escaping like encoding/json (with
+// HTML escaping) and also escaping ' so that it can stay in a single-quoted
+// attribute.
+func writeString(b *strings.Builder, s string) {
+	const hex = "0123456789abcdef"
+	b.WriteByte('"')
+	start := 0
+	for i := 0; i < len(s); {
+		c := s[i]
+		if c < utf8.RuneSelf {
+			if c >= 0x20 && c != '"' && c != '\\' && c != '\'' && c != '<' && c != '>' && c != '&' {
+				i++
+				continue
+			}
+			b.WriteString(s[start:i])
+			switch c {
+			case '"', '\\':
+				b.WriteByte('\\')
+				b.WriteByte(c)
+			case '\n':
+				b.WriteString(`\n`)
+			case '\r':
+				b.WriteString(`\r`)
+			case '\t':
+				b.WriteString(`\t`)
+			default:
+				b.WriteString(`\u00`)
+				b.WriteByte(hex[c>>4])
+				b.WriteByte(hex[c&0xf])
+			}
+			i++
+			start = i
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && size == 1 {
+			b.WriteString(s[start:i])
+			b.WriteRune(utf8.RuneError)
+			i += size
+			start = i
+			continue
+		}
+		// U+2028 and U+2029 are valid JSON but end a line in JavaScript.
+		if r == '\u2028' || r == '\u2029' {
+			b.WriteString(s[start:i])
+			b.WriteString(`\u202`)
+			b.WriteByte(hex[r&0xf])
+			i += size
+			start = i
+			continue
+		}
+		i += size
+	}
+	b.WriteString(s[start:])
+	b.WriteByte('"')
 }
 
 func isFunc(v reflect.Value) bool {

@@ -55,7 +55,7 @@ func TestRespond(t *testing.T) {
 			want: []string{
 				`targets="templrx-component[data-name=&#34;example.com/app.Board&#34;][data-props]"`,
 				`method="morph"`,
-				`data-props="[2]"`,
+				`data-props='[2]'`,
 				`<templrx-slot id="todo-list" data-rx-keep></templrx-slot>`,
 			},
 		},
@@ -111,7 +111,7 @@ func TestSlot(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Components inside a slot hydrate on their own, so they carry props.
-	want := `<templrx-slot id="todo-list"><templrx-component data-name="example.com/app.Item" data-props="[1]">x</templrx-component></templrx-slot>`
+	want := `<templrx-slot id="todo-list"><templrx-component data-name="example.com/app.Item" data-props='[1]'>x</templrx-component></templrx-slot>`
 	if !strings.Contains(b.String(), want) {
 		t.Errorf("got %s", b.String())
 	}

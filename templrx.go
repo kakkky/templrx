@@ -47,9 +47,11 @@ func Persist[T any](initial T) T {
 // typed event from package webapi. The browser re-renders the component
 // after the handler runs.
 
-// The browser runtime fills in the handler id when it hydrates the component.
-func eventAttr(name string) templ.Attributes {
-	return templ.Attributes{"data-rx-on-" + name: ""}
+// Handlers render nothing on the server. The browser renders the component
+// again when it hydrates it, and that render adds data-rx-on-<event> with the
+// handler id.
+func eventAttr(string) templ.Attributes {
+	return nil
 }
 
 // External declares a component implemented in TypeScript.
