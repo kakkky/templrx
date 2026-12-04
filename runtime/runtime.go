@@ -31,7 +31,7 @@ type boundary struct {
 }
 
 // ComponentName returns the name the browser runtime knows the component by.
-// templrx.Hub uses it to address pushed components.
+// templrx.Rerender uses it to address the component.
 func (b *boundary) ComponentName() string {
 	return b.name
 }

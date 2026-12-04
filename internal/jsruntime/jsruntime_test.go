@@ -11,7 +11,7 @@ func TestShimsModule(t *testing.T) {
 		t.Error("OnClick must be available in browser components")
 	}
 	// Server-only APIs must be rejected by the compiler.
-	for _, name := range []string{"Frame", "Lazy", "Subscribe", "Head", "NewHub"} {
+	for _, name := range []string{"Frame", "Lazy", "Head", "Rerender"} {
 		if exports[name] {
 			t.Errorf("%s must not be available in browser components", name)
 		}
