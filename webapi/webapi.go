@@ -1,8 +1,11 @@
-// Package dom provides typed browser values that event handlers receive.
+// Package webapi provides browser APIs to Go code that runs in the browser.
+// For now it holds the typed events that event handlers receive.
 //
 // The values only exist in the browser. On the server, handlers are never
 // called.
-package dom
+//
+// TODO: generate the bindings from WebIDL (see docs/architecture.md).
+package webapi
 
 // Event is the base of every DOM event.
 type Event interface {

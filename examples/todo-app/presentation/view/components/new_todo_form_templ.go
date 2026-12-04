@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/kakkky/templrx"
-	"github.com/kakkky/templrx/dom"
+	"github.com/kakkky/templrx/webapi"
 )
 import templrxruntime "github.com/kakkky/templrx/runtime"
 
@@ -70,7 +70,7 @@ func NewTodoForm(maxLength int) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = templ.RenderAttributes(ctx, templ_7745c5c3_Buffer, templrx.OnInput(func(e dom.InputEvent) { title = e.Value() }))
+		templ_7745c5c3_Err = templ.RenderAttributes(ctx, templ_7745c5c3_Buffer, templrx.OnInput(func(e webapi.InputEvent) { title = e.Value() }))
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/kakkky/templrx"
-	"github.com/kakkky/templrx/dom"
+	"github.com/kakkky/templrx/webapi"
 )
 
 // NewTodoForm posts a new todo. The character counter and the disabled state
@@ -26,7 +26,7 @@ templ NewTodoForm(maxLength int) {
 			placeholder="What needs to be done?"
 			autocomplete="off"
 			value={ title }
-			{ templrx.OnInput(func(e dom.InputEvent) { title = e.Value() })... }
+			{ templrx.OnInput(func(e webapi.InputEvent) { title = e.Value() })... }
 		/>
 		<span class={ "counter", templ.KV("over", length > maxLength) }>
 			{ strconv.Itoa(length) }/{ strconv.Itoa(maxLength) }
