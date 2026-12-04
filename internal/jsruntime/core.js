@@ -527,7 +527,11 @@ document.addEventListener("turbo:morph", () => {
 	}
 });
 
-export function start() {
+// defineElements makes the browser treat <templrx-component> and
+// <templrx-external> as templrx elements: those already in the page hydrate
+// now, and ones added later (Turbo, slots) as they are inserted. Generated code
+// calls it after registering every component.
+export function defineElements() {
 	if (!customElements.get("templrx-component")) {
 		customElements.define("templrx-component", ComponentElement);
 		customElements.define("templrx-external", ExternalElement);

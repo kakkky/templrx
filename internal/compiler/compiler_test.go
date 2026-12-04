@@ -69,7 +69,7 @@ func TestCompile(t *testing.T) {
 		`$rxcore.registerComponent("example.com/app/ok.Counter"`,                        // hydration entry
 		"new Map(Object.entries(x)",                                                     // map props are decoded
 		"const picked = $rxcore.Persist(() => tags, (x) => x == null ? null : new Map(", // persisted maps are decoded from storage
-		"\n$rxcore.start();\n",                                                          // the module is the bundle entry
+		"\n$rxcore.defineElements();\n",                                                 // the module is the bundle entry
 	} {
 		if !strings.Contains(out.JS, want) {
 			t.Errorf("output does not contain %q\n%s", want, out.JS)

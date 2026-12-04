@@ -154,9 +154,9 @@ func Compile(pkgs []*packages.Package, shims Shims) (*Output, error) {
 	for i, ext := range c.externals {
 		fmt.Fprintf(&js, "$rxcore.registerExternal(%q, $ext%d);\n", ext.Name, i)
 	}
-	// Start once everything above is registered; this module is the entry
-	// point of the bundle.
-	js.WriteString("\n$rxcore.start();\n")
+	// Define the custom elements once everything above is registered; this
+	// module is the entry point of the bundle.
+	js.WriteString("\n$rxcore.defineElements();\n")
 	out.JS = js.String()
 	return out, nil
 }

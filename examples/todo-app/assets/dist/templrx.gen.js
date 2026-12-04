@@ -6126,7 +6126,7 @@ document.addEventListener("turbo:morph", () => {
     }
   }
 });
-function start2() {
+function defineElements() {
   if (!customElements.get("templrx-component")) {
     customElements.define("templrx-component", ComponentElement);
     customElements.define("templrx-external", ExternalElement);
@@ -6855,7 +6855,7 @@ registerComponent("github.com/kakkky/templrx/examples/todo-app/presentation/view
 registerComponent("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.NewTodoForm", components$NewTodoForm, (p) => [p[0]]);
 registerComponent("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.TodoBoard", components$TodoBoard, (p) => [p[0]]);
 registerExternal("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.ProgressRing", progress_ring_default);
-start2();
+defineElements();
 /*!
 Turbo 8.0.23
 Copyright © 2026 37signals LLC
