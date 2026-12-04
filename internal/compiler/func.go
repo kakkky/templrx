@@ -22,7 +22,9 @@ type funcCompiler struct {
 
 	names     map[types.Object]string
 	usedNames map[string]bool
-	cells     map[types.Object]bool
+	// states are the variables declared with templrx.State or Persist; they
+	// are JS State objects read and written through .value.
+	states map[types.Object]bool
 	// stateStmts are the statements where State and Persist may appear.
 	stateStmts map[ast.Stmt]bool
 	frames     []*frame
@@ -44,7 +46,7 @@ func newFuncCompiler(c *compiler, pkg *packages.Package) *funcCompiler {
 		info:       pkg.TypesInfo,
 		names:      map[types.Object]string{},
 		usedNames:  map[string]bool{},
-		cells:      map[types.Object]bool{},
+		states:     map[types.Object]bool{},
 		stateStmts: map[ast.Stmt]bool{},
 	}
 }
@@ -566,7 +568,7 @@ func (fc *funcCompiler) assign(s *ast.AssignStmt) {
 			id := s.Lhs[0].(*ast.Ident)
 			init := fc.valueCopy(s.Rhs[0].(*ast.CallExpr).Args[0])
 			name := fc.define(id)
-			fc.cells[fc.info.Defs[id]] = true
+			fc.states[fc.info.Defs[id]] = true
 			if kind == "Persist" {
 				// Persisted values are stored as JSON in sessionStorage and
 				// decoded back into their Go representation.
@@ -579,10 +581,10 @@ func (fc *funcCompiler) assign(s *ast.AssignStmt) {
 				if decode == "" {
 					decode = "null"
 				}
-				fc.line("const %s = $rxcore.Persist(() => %s, %s);", name, init, decode)
+				fc.line("const %s = $rxcore.persist(() => %s, %s);", name, init, decode)
 				return
 			}
-			fc.line("const %s = $rxcore.State(() => %s);", name, init)
+			fc.line("const %s = $rxcore.state(() => %s);", name, init)
 			return
 		}
 	}

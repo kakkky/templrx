@@ -14,7 +14,7 @@ const EVENTS = ["click", "dblclick", "input", "change", "submit", "keydown", "ke
 
 const components = new Map(); // name -> { fn, decode }
 const externalSetups = new Map(); // name -> setup
-const persisted = new Map(); // key -> Cell
+const persisted = new Map(); // key -> State
 const roots = new WeakMap(); // <templrx-component> -> Root
 const mountedExternals = new WeakMap(); // <templrx-external> -> Mounted
 
@@ -63,7 +63,7 @@ class Instance {
 	constructor(root, path) {
 		this.root = root;
 		this.path = path;
-		this.cells = [];
+		this.states = [];
 		this.children = new Map();
 		this.cursor = 0;
 		this.childCounts = new Map();
@@ -98,16 +98,20 @@ class Instance {
 	}
 }
 
-class Cell {
+// State holds the value of one templrx.State or templrx.Persist variable.
+// Compiled code reads and writes the variable through .value; writing
+// schedules a re-render.
+class State {
+	#value;
 	constructor(value, root) {
-		this.value = value;
+		this.#value = value;
 		this.root = root;
 	}
-	get v() {
-		return this.value;
+	get value() {
+		return this.#value;
 	}
-	set v(x) {
-		this.value = x;
+	set value(x) {
+		this.#value = x;
 		this.root.schedule();
 	}
 }
@@ -119,34 +123,37 @@ function currentInstance(what) {
 	return rendering.stack[rendering.stack.length - 1];
 }
 
-export function State(init) {
-	const inst = currentInstance("State");
+// state returns the State of the next templrx.State call in the component
+// being rendered. Calls are told apart by order, which is why the compiler
+// only allows them at the top level of a component.
+export function state(init) {
+	const inst = currentInstance("templrx.State");
 	const i = inst.cursor++;
-	if (i >= inst.cells.length) inst.cells.push(new Cell(init(), inst.root));
-	return inst.cells[i];
+	if (i >= inst.states.length) inst.states.push(new State(init(), inst.root));
+	return inst.states[i];
 }
 
-// Persisted state lives in sessionStorage, so it survives page navigation
-// and reloads in the same tab. The in-memory map keeps the same cell (and so
-// in-place mutations) across navigations without decoding again.
-export function Persist(init, decode) {
-	const inst = currentInstance("Persist");
+// persist is state backed by sessionStorage, so the value survives page
+// navigation and reloads in the same tab. The in-memory map keeps the same
+// State (and so in-place mutations) across navigations without decoding again.
+export function persist(init, decode) {
+	const inst = currentInstance("templrx.Persist");
 	const i = inst.cursor++;
-	if (i >= inst.cells.length) {
+	if (i >= inst.states.length) {
 		const key = `${inst.path}@${i}`;
-		let cell = persisted.get(key);
-		if (!cell) {
+		let s = persisted.get(key);
+		if (!s) {
 			const stored = readPersisted(key, decode);
-			cell = new Cell(stored.found ? stored.value : init(), inst.root);
-			cell.storageKey = key;
-			persisted.set(key, cell);
+			s = new State(stored.found ? stored.value : init(), inst.root);
+			s.storageKey = key;
+			persisted.set(key, s);
 		}
-		cell.root = inst.root;
-		inst.cells.push(cell);
+		s.root = inst.root;
+		inst.states.push(s);
 	}
-	const cell = inst.cells[i];
-	rendering.persisted.add(cell);
-	return cell;
+	const s = inst.states[i];
+	rendering.persisted.add(s);
+	return s;
 }
 
 const storagePrefix = "templrx:persist:";
@@ -164,10 +171,10 @@ function readPersisted(key, decode) {
 
 // Go maps are JS Maps; JSON has no Map, so they are written as objects and
 // turned back into Maps by the decoder the compiler generates.
-function writePersisted(cell) {
+function writePersisted(s) {
 	try {
-		const json = JSON.stringify(cell.value, (_, v) => (v instanceof Map ? Object.fromEntries(v) : v));
-		sessionStorage.setItem(storagePrefix + cell.storageKey, json);
+		const json = JSON.stringify(s.value, (_, v) => (v instanceof Map ? Object.fromEntries(v) : v));
+		sessionStorage.setItem(storagePrefix + s.storageKey, json);
 	} catch {
 		// Storage can be full or blocked; the value still lives in memory.
 	}
@@ -280,8 +287,8 @@ class Root {
 		this.handlers = r.handlers;
 		this.externalProps = r.externals;
 		// Saving after each render also catches in-place mutations
-		// (e.g. items[i].Done = true) that bypass the cell setter.
-		for (const cell of r.persisted) writePersisted(cell);
+		// (e.g. items[i].Done = true) that bypass the State setter.
+		for (const s of r.persisted) writePersisted(s);
 		morph(this.el, buf.s);
 		this.syncExternals();
 	}

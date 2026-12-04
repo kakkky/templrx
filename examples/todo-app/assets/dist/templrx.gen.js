@@ -661,7 +661,7 @@ var FetchRequest = class {
   constructor(delegate, method, location2, requestBody = new URLSearchParams(), target = null, enctype = FetchEnctype.urlEncoded) {
     __privateAdd(this, _FetchRequest_instances);
     __publicField(this, "abortController", new AbortController());
-    __privateAdd(this, _resolveRequestPromise, (_value) => {
+    __privateAdd(this, _resolveRequestPromise, (_value2) => {
     });
     const [url, body] = buildResourceAndBody(expandURL(location2), method, requestBody, enctype);
     this.delegate = delegate;
@@ -1267,9 +1267,9 @@ function submissionDoesNotTargetIFrame(form, submitter2) {
 var _resolveRenderPromise, _resolveInterceptionPromise;
 var View = class {
   constructor(delegate, element) {
-    __privateAdd(this, _resolveRenderPromise, (_value) => {
+    __privateAdd(this, _resolveRenderPromise, (_value2) => {
     });
-    __privateAdd(this, _resolveInterceptionPromise, (_value) => {
+    __privateAdd(this, _resolveInterceptionPromise, (_value2) => {
     });
     this.delegate = delegate;
     this.element = element;
@@ -3421,8 +3421,8 @@ var History = class {
   }
   update(method, location2, restorationIdentifier = uuid()) {
     if (method === history.pushState) ++this.currentIndex;
-    const state = { turbo: { restorationIdentifier, restorationIndex: this.currentIndex } };
-    method.call(history, state, "", location2.href);
+    const state2 = { turbo: { restorationIdentifier, restorationIndex: this.currentIndex } };
+    method.call(history, state2, "", location2.href);
     this.location = location2;
     this.restorationIdentifier = restorationIdentifier;
   }
@@ -5736,7 +5736,7 @@ var Instance = class _Instance {
   constructor(root, path) {
     this.root = root;
     this.path = path;
-    this.cells = [];
+    this.states = [];
     this.children = /* @__PURE__ */ new Map();
     this.cursor = 0;
     this.childCounts = /* @__PURE__ */ new Map();
@@ -5767,49 +5767,52 @@ var Instance = class _Instance {
     return c;
   }
 };
-var Cell = class {
+var _value;
+var State = class {
   constructor(value, root) {
-    this.value = value;
+    __privateAdd(this, _value);
+    __privateSet(this, _value, value);
     this.root = root;
   }
-  get v() {
-    return this.value;
+  get value() {
+    return __privateGet(this, _value);
   }
-  set v(x) {
-    this.value = x;
+  set value(x) {
+    __privateSet(this, _value, x);
     this.root.schedule();
   }
 };
+_value = new WeakMap();
 function currentInstance(what) {
   if (rendering === null || rendering.stack.length === 0) {
     throw new Error(`templrx: ${what} called outside of a component render`);
   }
   return rendering.stack[rendering.stack.length - 1];
 }
-function State(init) {
-  const inst = currentInstance("State");
+function state(init) {
+  const inst = currentInstance("templrx.State");
   const i = inst.cursor++;
-  if (i >= inst.cells.length) inst.cells.push(new Cell(init(), inst.root));
-  return inst.cells[i];
+  if (i >= inst.states.length) inst.states.push(new State(init(), inst.root));
+  return inst.states[i];
 }
-function Persist(init, decode) {
-  const inst = currentInstance("Persist");
+function persist(init, decode) {
+  const inst = currentInstance("templrx.Persist");
   const i = inst.cursor++;
-  if (i >= inst.cells.length) {
+  if (i >= inst.states.length) {
     const key = `${inst.path}@${i}`;
-    let cell2 = persisted.get(key);
-    if (!cell2) {
+    let s2 = persisted.get(key);
+    if (!s2) {
       const stored = readPersisted(key, decode);
-      cell2 = new Cell(stored.found ? stored.value : init(), inst.root);
-      cell2.storageKey = key;
-      persisted.set(key, cell2);
+      s2 = new State(stored.found ? stored.value : init(), inst.root);
+      s2.storageKey = key;
+      persisted.set(key, s2);
     }
-    cell2.root = inst.root;
-    inst.cells.push(cell2);
+    s2.root = inst.root;
+    inst.states.push(s2);
   }
-  const cell = inst.cells[i];
-  rendering.persisted.add(cell);
-  return cell;
+  const s = inst.states[i];
+  rendering.persisted.add(s);
+  return s;
 }
 var storagePrefix = "templrx:persist:";
 function readPersisted(key, decode) {
@@ -5822,10 +5825,10 @@ function readPersisted(key, decode) {
     return { found: false };
   }
 }
-function writePersisted(cell) {
+function writePersisted(s) {
   try {
-    const json = JSON.stringify(cell.value, (_, v) => v instanceof Map ? Object.fromEntries(v) : v);
-    sessionStorage.setItem(storagePrefix + cell.storageKey, json);
+    const json = JSON.stringify(s.value, (_, v) => v instanceof Map ? Object.fromEntries(v) : v);
+    sessionStorage.setItem(storagePrefix + s.storageKey, json);
   } catch {
   }
 }
@@ -5925,7 +5928,7 @@ var Root = class {
     }
     this.handlers = r.handlers;
     this.externalProps = r.externals;
-    for (const cell of r.persisted) writePersisted(cell);
+    for (const s of r.persisted) writePersisted(s);
     morph(this.el, buf.s);
     this.syncExternals();
   }
@@ -6235,7 +6238,7 @@ function components$DeleteButton(id) {
         templ_7745c5c3_Var1 = NopComponent;
       }
       ctx = ClearChildren(ctx);
-      const armed = State(() => false);
+      const armed = state(() => false);
       templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 1, '<form class="delete" method="post" action="');
       if (!(templ_7745c5c3_Err == null)) {
         templ_7745c5c3_Err = templ_7745c5c3_Err;
@@ -6261,7 +6264,7 @@ function components$DeleteButton(id) {
         $returned = true;
         return templ_7745c5c3_Err;
       }
-      if (armed.v) {
+      if (armed.value) {
         templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 3, '<button type="submit" class="danger"');
         if (!(templ_7745c5c3_Err == null)) {
           templ_7745c5c3_Err = templ_7745c5c3_Err;
@@ -6269,7 +6272,7 @@ function components$DeleteButton(id) {
           return templ_7745c5c3_Err;
         }
         templ_7745c5c3_Err = RenderAttributes(ctx, templ_7745c5c3_Buffer, OnClick((() => {
-          armed.v = false;
+          armed.value = false;
         })));
         if (!(templ_7745c5c3_Err == null)) {
           templ_7745c5c3_Err = templ_7745c5c3_Err;
@@ -6283,7 +6286,7 @@ function components$DeleteButton(id) {
           return templ_7745c5c3_Err;
         }
         templ_7745c5c3_Err = RenderAttributes(ctx, templ_7745c5c3_Buffer, OnClick((() => {
-          armed.v = false;
+          armed.value = false;
         })));
         if (!(templ_7745c5c3_Err == null)) {
           templ_7745c5c3_Err = templ_7745c5c3_Err;
@@ -6304,7 +6307,7 @@ function components$DeleteButton(id) {
           return templ_7745c5c3_Err;
         }
         templ_7745c5c3_Err = RenderAttributes(ctx, templ_7745c5c3_Buffer, OnClick((() => {
-          armed.v = true;
+          armed.value = true;
         })));
         if (!(templ_7745c5c3_Err == null)) {
           templ_7745c5c3_Err = templ_7745c5c3_Err;
@@ -6365,8 +6368,8 @@ function components$NewTodoForm(maxLength) {
         templ_7745c5c3_Var1 = NopComponent;
       }
       ctx = ClearChildren(ctx);
-      const title = State(() => "");
-      let length = RuneCountInString(title.v);
+      const title = state(() => "");
+      let length = RuneCountInString(title.value);
       templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 1, '<form class="new-todo" method="post" action="/todos"');
       if (!(templ_7745c5c3_Err == null)) {
         templ_7745c5c3_Err = templ_7745c5c3_Err;
@@ -6374,7 +6377,7 @@ function components$NewTodoForm(maxLength) {
         return templ_7745c5c3_Err;
       }
       templ_7745c5c3_Err = RenderAttributes(ctx, templ_7745c5c3_Buffer, OnSubmit((() => {
-        title.v = "";
+        title.value = "";
       })));
       if (!(templ_7745c5c3_Err == null)) {
         templ_7745c5c3_Err = templ_7745c5c3_Err;
@@ -6388,7 +6391,7 @@ function components$NewTodoForm(maxLength) {
         return templ_7745c5c3_Err;
       }
       let templ_7745c5c3_Var2 = "";
-      [templ_7745c5c3_Var2, templ_7745c5c3_Err] = ResolveAttributeValue(title.v);
+      [templ_7745c5c3_Var2, templ_7745c5c3_Err] = ResolveAttributeValue(title.value);
       if (!(templ_7745c5c3_Err == null)) {
         templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/new_todo_form.templ", Line: 28, Col: 16 };
         $returned = true;
@@ -6407,7 +6410,7 @@ function components$NewTodoForm(maxLength) {
         return templ_7745c5c3_Err;
       }
       templ_7745c5c3_Err = RenderAttributes(ctx, templ_7745c5c3_Buffer, OnInput(((e) => {
-        title.v = e.Value();
+        title.value = e.Value();
       })));
       if (!(templ_7745c5c3_Err == null)) {
         templ_7745c5c3_Err = templ_7745c5c3_Err;
@@ -6490,7 +6493,7 @@ function components$NewTodoForm(maxLength) {
         $returned = true;
         return templ_7745c5c3_Err;
       }
-      if (TrimSpace(title.v) === "" || length > maxLength) {
+      if (TrimSpace(title.value) === "" || length > maxLength) {
         templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 9, " disabled");
         if (!(templ_7745c5c3_Err == null)) {
           templ_7745c5c3_Err = templ_7745c5c3_Err;
@@ -6592,7 +6595,7 @@ function components$TodoBoard(counts) {
         templ_7745c5c3_Var1 = NopComponent;
       }
       ctx = ClearChildren(ctx);
-      const filter = Persist(() => "all", null);
+      const filter = persist(() => "all", null);
       templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 1, '<section class="board"><div class="board-header"><nav class="filters" aria-label="Filter">');
       if (!(templ_7745c5c3_Err == null)) {
         templ_7745c5c3_Err = templ_7745c5c3_Err;
@@ -6603,7 +6606,7 @@ function components$TodoBoard(counts) {
         const $t1 = ["all", "active", "done"];
         for (let $t2 = 0; $t2 < len($t1); $t2++) {
           const f = $t1[$t2];
-          let templ_7745c5c3_Var2 = ["filter", KV("selected", f === filter.v)];
+          let templ_7745c5c3_Var2 = ["filter", KV("selected", f === filter.value)];
           templ_7745c5c3_Err = RenderCSSItems(ctx, templ_7745c5c3_Buffer, ...arr(templ_7745c5c3_Var2));
           if (!(templ_7745c5c3_Err == null)) {
             templ_7745c5c3_Err = templ_7745c5c3_Err;
@@ -6636,7 +6639,7 @@ function components$TodoBoard(counts) {
             return templ_7745c5c3_Err;
           }
           let templ_7745c5c3_Var4 = "";
-          [templ_7745c5c3_Var4, templ_7745c5c3_Err] = ResolveAttributeValue(FormatBool(f === filter.v));
+          [templ_7745c5c3_Var4, templ_7745c5c3_Err] = ResolveAttributeValue(FormatBool(f === filter.value));
           if (!(templ_7745c5c3_Err == null)) {
             templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_board.templ", Line: 47, Col: 52 };
             $returned = true;
@@ -6655,7 +6658,7 @@ function components$TodoBoard(counts) {
             return templ_7745c5c3_Err;
           }
           templ_7745c5c3_Err = RenderAttributes(ctx, templ_7745c5c3_Buffer, OnClick((() => {
-            filter.v = f;
+            filter.value = f;
           })));
           if (!(templ_7745c5c3_Err == null)) {
             templ_7745c5c3_Err = templ_7745c5c3_Err;
@@ -6726,7 +6729,7 @@ function components$TodoBoard(counts) {
         $returned = true;
         return templ_7745c5c3_Err;
       }
-      if (components$TodoCounts$Of(counts, filter.v) === 0) {
+      if (components$TodoCounts$Of(counts, filter.value) === 0) {
         templ_7745c5c3_Err = WriteString(templ_7745c5c3_Buffer, 10, '<p class="empty">Nothing here.</p>');
         if (!(templ_7745c5c3_Err == null)) {
           templ_7745c5c3_Err = templ_7745c5c3_Err;
@@ -6741,7 +6744,7 @@ function components$TodoBoard(counts) {
         return templ_7745c5c3_Err;
       }
       let templ_7745c5c3_Var7 = "";
-      [templ_7745c5c3_Var7, templ_7745c5c3_Err] = ResolveAttributeValue(filter.v);
+      [templ_7745c5c3_Var7, templ_7745c5c3_Err] = ResolveAttributeValue(filter.value);
       if (!(templ_7745c5c3_Err == null)) {
         templ_7745c5c3_Err = { Err: templ_7745c5c3_Err, FileName: "presentation/view/components/todo_board.templ", Line: 60, Col: 44 };
         $returned = true;

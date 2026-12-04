@@ -81,8 +81,8 @@ func (fc *funcCompiler) ident(id *ast.Ident) string {
 		return "null"
 	case *types.Var:
 		if name, ok := fc.names[obj]; ok {
-			if fc.cells[obj] {
-				return name + ".v"
+			if fc.states[obj] {
+				return name + ".value"
 			}
 			return name
 		}
