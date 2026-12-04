@@ -1,0 +1,32 @@
+package view
+
+import (
+	"strconv"
+
+	"github.com/kakkky/templrx"
+)
+
+// RowList renders 1,000 RowItem components. Each keeps its own state, so
+// toggling one row changes the state of one child component only.
+templ RowList() {
+	{{ rows := templrx.State(BuildRows(1, 1000)) }}
+	<div id="list">
+		for _, r := range rows {
+			@RowItem(r)
+		}
+	</div>
+}
+
+templ RowItem(r Row) {
+	{{ open := templrx.State(false) }}
+	<div id={ "r" + strconv.Itoa(r.ID) } class={ "row", templ.KV("open", open) }>
+		<span class="id">{ strconv.Itoa(r.ID) }</span>
+		<a class="lbl" { templrx.OnClick(func() { open = !open })... }>{ r.Label }</a>
+	</div>
+}
+
+templ RowsPage() {
+	@Page("templrx rows") {
+		@RowList()
+	}
+}

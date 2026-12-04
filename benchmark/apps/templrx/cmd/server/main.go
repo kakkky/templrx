@@ -15,6 +15,9 @@ func main() {
 	mux.HandleFunc("GET /bench/{$}", func(w http.ResponseWriter, r *http.Request) {
 		view.BenchPage().Render(r.Context(), w)
 	})
+	mux.HandleFunc("GET /rows/{$}", func(w http.ResponseWriter, r *http.Request) {
+		view.RowsPage().Render(r.Context(), w)
+	})
 	mux.HandleFunc("GET /counter/{$}", func(w http.ResponseWriter, r *http.Request) {
 		view.CounterPage().Render(r.Context(), w)
 	})
