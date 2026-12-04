@@ -8,6 +8,9 @@ templrx (PoC) compared with major UI frameworks on the same tasks:
 - **Memory**: JS heap after GC, empty and with 1,000 rows.
 - **Bundle size**: JS shipped for a one-button Counter and for the table app.
 - **SSR**: rendering the same table on the server, Go and Node.
+- **Request to render**: a list kept by a Go server, served as templrx (HTML, no JSON), as JSON to
+  a Svelte SPA, and as JSON to SvelteKit SSR; page load and form submissions with the network and
+  the CPU throttled.
 
 Compared: hand-written DOM (`vanilla`, the lower bound), templrx, React 19, Preact 11, Vue 3.5,
 Svelte 5, Solid 1.9. htmx and Alpine.js appear in the size table as SSR-first references; they
@@ -41,6 +44,14 @@ have no client-side component model to run the table on.
 - **SSR: 2.2× plain templ, +38 % HTML** for 1,000 rows: the props for hydration and the handler
   attributes, which the server writes so that hydration finds its markup unchanged. Faster than
   `html/template`, React and Preact SSR; about 3.5× slower than Vue and Svelte.
+
+- **Request to render: rendering in Go without JSON shows the page and makes it interactive
+  first.** At RTT 150 ms and 1.6 Mbps with 1,000 rows: rows shown at 198 ms (SvelteKit SSR 206,
+  Svelte SPA 617), interactive at 523 ms (SPA 617, SvelteKit 772).
+  - A form answered with HTML takes one round trip (add a row 179 ms), like the SPA's JSON request
+    (163). SvelteKit's actions take two (400): `use:enhance` reloads the page data after the action.
+  - Without the network in the way, the SPA updates fastest (add a row 3 ms, templrx 18): applying
+    the HTML of a Turbo Stream costs 10–30 ms more than patching from JSON.
 
 ## Results
 
@@ -136,6 +147,59 @@ have no client-side component model to run the table on.
 | Node vue | 4.5 | 119.6 | 159,831 |
 | Node svelte | 1.5 | 130.9 | 159,847 |
 | Node solid | 2.9 | 166.8 | 176,708 |
+
+### Request to render
+
+The same list kept by a Go server: templrx (Go renders HTML, forms are answered with HTML
+updates), a Svelte SPA on Go's JSON API, and SvelteKit SSR on Go's JSON API. Times from navigation
+start (TTFB, FCP, rows shown, interactive) or from the click (add a row, update a row). FCP is "–"
+where headless Chrome did not report it in every sample.
+
+#### 100 rows (median ms, 10 samples)
+
+| network | CPU | app | TTFB | FCP | rows shown | interactive | add a row | update a row |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| no throttling | 1× | go + templrx | 2 | – | 9 | 21 | 12 | 15 |
+| no throttling | 1× | go json + svelte spa | 2 | – | 30 | 30 | 2 | 2 |
+| no throttling | 1× | sveltekit ssr + go json | 4 | – | 9 | 47 | 9 | 6 |
+| no throttling | 4× | go + templrx | 2 | 64 | 23 | 66 | 28 | 10 |
+| no throttling | 4× | go json + svelte spa | 2 | – | 89 | 89 | 7 | 5 |
+| no throttling | 4× | sveltekit ssr + go json | 4 | 82 | 28 | 124 | 21 | 13 |
+| RTT 50 ms, 10 Mbps | 1× | go + templrx | 51 | 82 | 60 | 150 | 67 | 64 |
+| RTT 50 ms, 10 Mbps | 1× | go json + svelte spa | 51 | 156 | 192 | 192 | 55 | 56 |
+| RTT 50 ms, 10 Mbps | 1× | sveltekit ssr + go json | 51 | 92 | 62 | 240 | 117 | 119 |
+| RTT 50 ms, 10 Mbps | 4× | go + templrx | 51 | 112 | 72 | 162 | 76 | 61 |
+| RTT 50 ms, 10 Mbps | 4× | go json + svelte spa | 51 | 174 | 208 | 208 | 59 | 57 |
+| RTT 50 ms, 10 Mbps | 4× | sveltekit ssr + go json | 51 | 124 | 74 | 264 | 125 | 115 |
+| RTT 150 ms, 1.6 Mbps | 1× | go + templrx | 151 | 200 | 172 | 520 | 174 | 178 |
+| RTT 150 ms, 1.6 Mbps | 1× | go json + svelte spa | 151 | 440 | 582 | 582 | 162 | 163 |
+| RTT 150 ms, 1.6 Mbps | 1× | sveltekit ssr + go json | 151 | 196 | 167 | 758 | 337 | 330 |
+| RTT 150 ms, 1.6 Mbps | 4× | go + templrx | 151 | 216 | 177 | 518 | 188 | 176 |
+| RTT 150 ms, 1.6 Mbps | 4× | go json + svelte spa | 151 | 452 | 580 | 580 | 162 | 163 |
+| RTT 150 ms, 1.6 Mbps | 4× | sveltekit ssr + go json | 151 | 226 | 180 | 757 | 334 | 322 |
+
+#### 1,000 rows (median ms, 10 samples)
+
+| network | CPU | app | TTFB | FCP | rows shown | interactive | add a row | update a row |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| no throttling | 1× | go + templrx | 3 | – | 11 | 34 | 18 | 13 |
+| no throttling | 1× | go json + svelte spa | 2 | – | 33 | 33 | 3 | 2 |
+| no throttling | 1× | sveltekit ssr + go json | 6 | – | 14 | 57 | 12 | 9 |
+| no throttling | 4× | go + templrx | 3 | 112 | 36 | 121 | 25 | 22 |
+| no throttling | 4× | go json + svelte spa | 2 | 78 | 103 | 103 | 7 | 6 |
+| no throttling | 4× | sveltekit ssr + go json | 6 | 136 | 43 | 199 | 29 | 18 |
+| RTT 50 ms, 10 Mbps | 1× | go + templrx | 51 | 96 | 64 | 151 | 73 | 62 |
+| RTT 50 ms, 10 Mbps | 1× | go json + svelte spa | 51 | 148 | 199 | 199 | 56 | 58 |
+| RTT 50 ms, 10 Mbps | 1× | sveltekit ssr + go json | 51 | 98 | 65 | 247 | 128 | 127 |
+| RTT 50 ms, 10 Mbps | 4× | go + templrx | 51 | 156 | 84 | 173 | 88 | 72 |
+| RTT 50 ms, 10 Mbps | 4× | go json + svelte spa | 51 | 176 | 226 | 226 | 60 | 60 |
+| RTT 50 ms, 10 Mbps | 4× | sveltekit ssr + go json | 51 | 172 | 87 | 301 | 138 | 130 |
+| RTT 150 ms, 1.6 Mbps | 1× | go + templrx | 151 | 196 | 198 | 523 | 179 | 175 |
+| RTT 150 ms, 1.6 Mbps | 1× | go json + svelte spa | 151 | 440 | 617 | 617 | 163 | 166 |
+| RTT 150 ms, 1.6 Mbps | 1× | sveltekit ssr + go json | 151 | 198 | 206 | 772 | 400 | 388 |
+| RTT 150 ms, 1.6 Mbps | 4× | go + templrx | 151 | 216 | 216 | 525 | 183 | 171 |
+| RTT 150 ms, 1.6 Mbps | 4× | go json + svelte spa | 151 | 448 | 622 | 622 | 163 | 159 |
+| RTT 150 ms, 1.6 Mbps | 4× | sveltekit ssr + go json | 151 | 240 | 235 | 779 | 403 | 386 |
 
 ## Runtime improvements
 
@@ -269,6 +333,29 @@ Round 3:
 - Node and Go are different runtimes; the numbers say "how expensive is one render", not which
   server is faster under load.
 
+### Request to render (`scripts/roundtrip.mjs`)
+
+- One Go server (`apps/templrx-roundtrip`) keeps the rows in memory and serves:
+  - **go + templrx**: the page rendered by Go; the forms are answered with `templrx.Respond`
+    (`Append` of the new row and `Rerender` of the count, or `Replace` of the updated row).
+  - **go json + svelte spa** (`apps/svelte/spa`): the built files and a JSON API; Svelte fetches
+    the rows after mount, and the forms post with `fetch` and apply the returned row.
+  - **sveltekit ssr + go json** (`apps/sveltekit`, SvelteKit 3 with adapter-node): `load` fetches
+    the rows from Go; the forms are actions that call Go, with `use:enhance` (default behaviour:
+    the page data is loaded again after the action).
+- Every app is behind the same proxy that gzips text responses (level 6), as a reverse proxy
+  would in production. SvelteKit calls Go directly, like two servers in one data centre.
+- Each sample resets the rows on the server, opens a fresh browser context (empty cache) with the
+  network (CDP `Network.emulateNetworkConditions`) and the CPU (`Emulation.setCPUThrottlingRate`)
+  throttled, loads the page, then adds a row and updates row 1.
+  - **rows shown**: the last row is in the DOM (`MutationObserver`).
+  - **interactive**: rows shown and the app hydrated (templrx: its custom element is defined;
+    Svelte: `onMount`).
+  - **add a row / update a row**: from `click()` until the DOM shows the new row and count, or the
+    new label.
+- RTT 150 ms, 1.6 Mbps down, 750 kbps up is Lighthouse's mobile throttling.
+- 10 samples per condition, the median is reported.
+
 ## Run
 
 Requirements: Go 1.26+, Node 22+, Google Chrome (or set `CHROME` to a Chrome/Chromium binary).
@@ -276,11 +363,13 @@ Requirements: Go 1.26+, Node 22+, Google Chrome (or set `CHROME` to a Chrome/Chr
 ```sh
 cd benchmark
 npm install --legacy-peer-deps   # @vitejs/plugin-react and @preact/preset-vite disagree on @babel/core
-npm run bench                    # build, size, ssr, client (warm and cold), child, hydrate (~40 min)
+npm run bench                    # build, size, ssr, client (warm and cold), child, hydrate, roundtrip (~70 min)
 node scripts/report.mjs          # Markdown tables from results/*.json
 ```
 
 `SAMPLES=3 ONLY=templrx,react npm run bench:client` runs a quick subset.
+`SAMPLES=3 ROWS=100 ONLY="go + templrx" npm run bench:roundtrip` does the same for the round trips
+(it uses the ports 8110–8113).
 
 ## Layout
 
@@ -291,12 +380,16 @@ benchmark/
 │   ├── templrx/               Go module: table app (view/bench.templ), child components
 │   │                          (view/rows.templ), SSR benchmarks, server
 │   ├── templrx-counter/       Go module with only the Counter, for its bundle size
+│   ├── templrx-roundtrip/     Go module: server of the round trips (templrx page, JSON API)
+│   ├── svelte/spa/            Svelte SPA on the JSON API
+│   ├── sveltekit/             SvelteKit SSR on the JSON API
 │   └── <framework>/{bench,counter,ssr}/
 ├── scripts/
 │   ├── build.mjs              Vite builds + templrx generate --minify
 │   ├── client.mjs             client updates and memory (Playwright + Chrome)
 │   ├── child.mjs              templrx: updates over 1,000 child components
 │   ├── hydrate.mjs            templrx: hydration of a server-rendered table
+│   ├── roundtrip.mjs          request to render: templrx, Svelte SPA, SvelteKit
 │   ├── size.mjs               bundle sizes
 │   ├── ssr.mjs, ssr-run.mjs   SSR
 │   ├── profile-templrx.mjs    CPU profile of one templrx operation
