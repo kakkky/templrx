@@ -81,16 +81,6 @@ func (h *TodoHandler) About(w http.ResponseWriter, r *http.Request) {
 	pages.AboutPage(pages.BuildAboutPageViewModel(tip)).Render(r.Context(), w)
 }
 
-// Stats is loaded lazily by the todos page.
-func (h *TodoHandler) Stats(w http.ResponseWriter, r *http.Request) {
-	total, done, err := h.uc.Counts(r.Context())
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	pages.StatsPage(pages.StatsPageViewModel{Total: total, Done: done}).Render(r.Context(), w)
-}
-
 // respond sends the updates together with new counts for the board, which
 // the board renders itself (filter buttons and the progress ring).
 func (h *TodoHandler) respond(w http.ResponseWriter, r *http.Request, updates ...templrx.Update) {

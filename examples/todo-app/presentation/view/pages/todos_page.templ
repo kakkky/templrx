@@ -1,8 +1,6 @@
 package pages
 
 import (
-	"github.com/kakkky/templrx"
-
 	"github.com/kakkky/templrx/examples/todo-app/presentation/view/components"
 	"github.com/kakkky/templrx/examples/todo-app/presentation/view/layout"
 )
@@ -21,9 +19,6 @@ templ TodosPage(vm TodosPageViewModel) {
 			for _, t := range vm.Todos {
 				@components.TodoRow(t)
 			}
-		}
-		@templrx.Lazy("stats", "/stats") {
-			<p class="stats muted">Loading stats…</p>
 		}
 	}
 }

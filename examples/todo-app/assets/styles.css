@@ -217,11 +217,6 @@ code {
 	color: var(--muted);
 }
 
-.stats {
-	margin-top: 1rem;
-	font-size: 0.9rem;
-}
-
 .tip {
 	display: flex;
 	flex-direction: column;

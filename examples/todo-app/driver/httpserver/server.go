@@ -12,7 +12,6 @@ func NewHandler(todo *handler.TodoHandler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", todo.Index)
 	mux.HandleFunc("GET /about", todo.About)
-	mux.HandleFunc("GET /stats", todo.Stats)
 	mux.HandleFunc("POST /todos", todo.Create)
 	mux.HandleFunc("POST /todos/{id}/toggle", todo.Toggle)
 	mux.HandleFunc("POST /todos/{id}/delete", todo.Delete)

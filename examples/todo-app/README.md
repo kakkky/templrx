@@ -43,8 +43,7 @@ make run        # templ generate + templrx generate + go run
 - `presentation/handler/todo_handler.go`: every form is answered with `templrx.Respond`. Adding
   appends one row, toggling replaces one row, deleting removes one row, and each also sends new
   counts with `Rerender`. The list is never re-read for a form.
-- `presentation/view/pages/todos_page.templ`: the page passes the rows into `TodoBoard` and loads
-  `/stats` with `templrx.Lazy`.
+- `presentation/view/pages/todos_page.templ`: the page passes the rows into `TodoBoard`.
 - `presentation/view/pages/about_page.templ`: `templrx.Frame`; "Next tip" reloads only the tip box.
 
 Try: pick the "Active" filter, add a todo, toggle one, delete one. The filter stays, and only the
