@@ -2481,7 +2481,7 @@ function closestFrameReloadableWithMorphing(node) {
 }
 var _beforeNodeMorphed;
 var DefaultIdiomorphCallbacks = class {
-  constructor({ beforeNodeMorphed } = {}) {
+  constructor({ beforeNodeMorphed: beforeNodeMorphed2 } = {}) {
     __privateAdd(this, _beforeNodeMorphed);
     __publicField(this, "beforeNodeAdded", (node) => {
       return !(node.id && node.hasAttribute("data-turbo-permanent") && document.getElementById(node.id));
@@ -2519,7 +2519,7 @@ var DefaultIdiomorphCallbacks = class {
         });
       }
     });
-    __privateSet(this, _beforeNodeMorphed, beforeNodeMorphed || (() => true));
+    __privateSet(this, _beforeNodeMorphed, beforeNodeMorphed2 || (() => true));
   }
 };
 _beforeNodeMorphed = new WeakMap();
@@ -5755,6 +5755,8 @@ var Instance = class _Instance {
     this.childCounts = /* @__PURE__ */ new Map();
     this.seen = /* @__PURE__ */ new Set();
     this.handlers = [];
+    this.handlerTypes = /* @__PURE__ */ new Set();
+    this.handlerIndex = null;
     this.externals = [];
     this.disposed = false;
     root.instances.set(this.id, this);
@@ -5773,7 +5775,30 @@ var Instance = class _Instance {
   }
   commit() {
     this.handlers = this.nextHandlers;
+    this.handlerTypes = new Set(this.handlers.map((h) => h.type));
+    this.handlerIndex = null;
     this.externals = this.nextExternals;
+  }
+  // handlersOf returns the handlers of el, an element this instance rendered.
+  // Handler attributes carry no id, so that re-rendering the same markup
+  // gives equal elements (and removing a row does not renumber the rows
+  // after it). The elements of this instance with handler attributes are in
+  // the order the handlers were rendered.
+  handlersOf(el, scope) {
+    let x = this.handlerIndex;
+    if (x === null) {
+      const types = [...this.handlerTypes];
+      const nodes = scope.querySelectorAll(types.map((t) => `[data-rx-on-${t}]`).join(","));
+      x = this.handlerIndex = { map: /* @__PURE__ */ new Map(), types, nodes, pos: 0, offset: 0 };
+    }
+    while (!x.map.has(el) && x.pos < x.nodes.length) {
+      const node = x.nodes[x.pos++];
+      if (node.parentElement.closest("templrx-component, templrx-slot, templrx-external:not([data-children])") !== scope) continue;
+      const n = x.types.reduce((n2, t) => n2 + (node.hasAttribute(`data-rx-on-${t}`) ? 1 : 0), 0);
+      x.map.set(node, this.handlers.slice(x.offset, x.offset + n));
+      x.offset += n;
+    }
+    return x.map.get(el) ?? [];
   }
   end() {
     for (const [key, c] of this.children) {
@@ -5874,10 +5899,9 @@ function writePersisted(s) {
 }
 function eventAttrs(type, handler) {
   if (rendering === null) return /* @__PURE__ */ new Map();
-  const inst = currentInstance("an event handler");
-  const i = inst.nextHandlers.push(handler) - 1;
+  currentInstance("an event handler").nextHandlers.push({ type, handler });
   rendering.eventTypes.add(type);
-  return /* @__PURE__ */ new Map([[`data-rx-on-${type}`, `${inst.id}.${i}`]]);
+  return /* @__PURE__ */ new Map([[`data-rx-on-${type}`, ""]]);
 }
 function Component(name, _props, inner) {
   return {
@@ -5957,6 +5981,13 @@ var Root = class {
       this.el.removeEventListener(type, this.onCapture, true);
     }
   }
+  // ownerOf returns the instance that rendered el and the element it renders
+  // into.
+  ownerOf(el) {
+    const scope = el.parentElement?.closest("templrx-component");
+    if (scope === this.el) return [this.instance, scope];
+    return [this.instances.get(Number(scope?.getAttribute("data-rx-id"))), scope];
+  }
   // lookup resolves "<instance id>.<index>" to the instance and the index.
   lookup(ref) {
     const dot = ref.indexOf(".");
@@ -6026,10 +6057,10 @@ var Root = class {
     const attr = `data-rx-on-${e.type}`;
     for (let node = e.target; node; node = node.parentNode) {
       if (node.nodeType === Node.ELEMENT_NODE && node.hasAttribute(attr)) {
-        const [inst, i] = this.lookup(node.getAttribute(attr)) ?? [];
-        const handler = inst?.handlers[i];
-        if (handler) {
-          handler(e);
+        const [inst, scope] = this.ownerOf(node);
+        const h = inst?.handlersOf(node, scope).find((h2) => h2.type === e.type);
+        if (h) {
+          h.handler(e);
           this.schedule(inst);
         }
         if (e.cancelBubble) break;
@@ -6063,7 +6094,7 @@ function morph(el, html) {
   const template = document.createElement("template");
   template.innerHTML = html;
   removeStaleIds(el, template.content);
-  Idiomorph.morph(el, template.content, { morphStyle: "innerHTML", callbacks: { beforeNodeMorphed: keepExternalContents } });
+  Idiomorph.morph(el, template.content, { morphStyle: "innerHTML", callbacks: { beforeNodeMorphed } });
 }
 function removeStaleIds(el, next) {
   const ids = /* @__PURE__ */ new Set();
@@ -6075,6 +6106,13 @@ function removeStaleIds(el, next) {
     if ([...old.querySelectorAll("[id]")].some((d) => ids.has(d.getAttribute("id")))) continue;
     old.remove();
   }
+}
+function beforeNodeMorphed(current, next) {
+  if (!keepExternalContents(current, next)) return false;
+  return !(next && current.isEqualNode(next) && !hasFormControl(next));
+}
+function hasFormControl(node) {
+  return node instanceof Element && (node.matches("input, textarea, select") || node.querySelector("input, textarea, select") !== null);
 }
 function keepExternalContents(current, next) {
   if (next && current instanceof Element && current.localName === "templrx-slot") {

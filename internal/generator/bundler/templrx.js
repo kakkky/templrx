@@ -63,7 +63,7 @@ let nextInstanceId = 0;
 // Instance is one component on the page: its state, its children, and what
 // its last render registered (handlers, Externals). A nested instance renders
 // into <templrx-component data-rx-id="id">, so it can render again on its own
-// when only its state changed. Handlers and Externals are addressed as
+// when only its state changed. Externals are addressed as
 // "<instance id>.<index>" for the same reason.
 class Instance {
 	constructor(root, parent, path) {
@@ -76,7 +76,9 @@ class Instance {
 		this.cursor = 0;
 		this.childCounts = new Map();
 		this.seen = new Set();
-		this.handlers = [];
+		this.handlers = []; // { type, handler } in the order they were rendered
+		this.handlerTypes = new Set();
+		this.handlerIndex = null; // element -> its handlers, built on the first event
 		this.externals = [];
 		this.disposed = false;
 		root.instances.set(this.id, this);
@@ -100,7 +102,32 @@ class Instance {
 
 	commit() {
 		this.handlers = this.nextHandlers;
+		this.handlerTypes = new Set(this.handlers.map((h) => h.type));
+		this.handlerIndex = null;
 		this.externals = this.nextExternals;
+	}
+
+	// handlersOf returns the handlers of el, an element this instance rendered.
+	// Handler attributes carry no id, so that re-rendering the same markup
+	// gives equal elements (and removing a row does not renumber the rows
+	// after it). The elements of this instance with handler attributes are in
+	// the order the handlers were rendered.
+	handlersOf(el, scope) {
+		// The index is built up to el only, and resumed by later events.
+		let x = this.handlerIndex;
+		if (x === null) {
+			const types = [...this.handlerTypes];
+			const nodes = scope.querySelectorAll(types.map((t) => `[data-rx-on-${t}]`).join(","));
+			x = this.handlerIndex = { map: new Map(), types, nodes, pos: 0, offset: 0 };
+		}
+		while (!x.map.has(el) && x.pos < x.nodes.length) {
+			const node = x.nodes[x.pos++];
+			if (node.parentElement.closest("templrx-component, templrx-slot, templrx-external:not([data-children])") !== scope) continue;
+			const n = x.types.reduce((n, t) => n + (node.hasAttribute(`data-rx-on-${t}`) ? 1 : 0), 0);
+			x.map.set(node, this.handlers.slice(x.offset, x.offset + n));
+			x.offset += n;
+		}
+		return x.map.get(el) ?? [];
 	}
 
 	end() {
@@ -225,10 +252,9 @@ function writePersisted(s) {
 // for templrx.OnClick and the other generated event handlers.
 export function eventAttrs(type, handler) {
 	if (rendering === null) return new Map();
-	const inst = currentInstance("an event handler");
-	const i = inst.nextHandlers.push(handler) - 1;
+	currentInstance("an event handler").nextHandlers.push({ type, handler });
 	rendering.eventTypes.add(type);
-	return new Map([[`data-rx-on-${type}`, `${inst.id}.${i}`]]);
+	return new Map([[`data-rx-on-${type}`, ""]]);
 }
 
 export function Component(name, _props, inner) {
@@ -321,6 +347,14 @@ class Root {
 		}
 	}
 
+	// ownerOf returns the instance that rendered el and the element it renders
+	// into.
+	ownerOf(el) {
+		const scope = el.parentElement?.closest("templrx-component");
+		if (scope === this.el) return [this.instance, scope];
+		return [this.instances.get(Number(scope?.getAttribute("data-rx-id"))), scope];
+	}
+
 	// lookup resolves "<instance id>.<index>" to the instance and the index.
 	lookup(ref) {
 		const dot = ref.indexOf(".");
@@ -402,10 +436,10 @@ class Root {
 		// reach the handlers on the way up to the root, like in the DOM.
 		for (let node = e.target; node; node = node.parentNode) {
 			if (node.nodeType === Node.ELEMENT_NODE && node.hasAttribute(attr)) {
-				const [inst, i] = this.lookup(node.getAttribute(attr)) ?? [];
-				const handler = inst?.handlers[i];
-				if (handler) {
-					handler(e);
+				const [inst, scope] = this.ownerOf(node);
+				const h = inst?.handlersOf(node, scope).find((h) => h.type === e.type);
+				if (h) {
+					h.handler(e);
 					// Re-render even if no state changed, so the DOM is realigned
 					// with Go state (e.g. after a library moved elements).
 					this.schedule(inst);
@@ -451,7 +485,7 @@ function morph(el, html) {
 	const template = document.createElement("template");
 	template.innerHTML = html;
 	removeStaleIds(el, template.content);
-	Idiomorph.morph(el, template.content, { morphStyle: "innerHTML", callbacks: { beforeNodeMorphed: keepExternalContents } });
+	Idiomorph.morph(el, template.content, { morphStyle: "innerHTML", callbacks: { beforeNodeMorphed } });
 }
 
 // Idiomorph never reuses an element whose id is gone from the new content (it
@@ -470,6 +504,20 @@ function removeStaleIds(el, next) {
 		if ([...old.querySelectorAll("[id]")].some((d) => ids.has(d.getAttribute("id")))) continue;
 		old.remove();
 	}
+}
+
+function beforeNodeMorphed(current, next) {
+	if (!keepExternalContents(current, next)) return false;
+	// A re-render usually changes a few nodes of many. The browser compares a
+	// subtree natively much faster than idiomorph walks its attributes and
+	// children, so equal subtrees are skipped. Form controls are always
+	// morphed: their current value is a property that isEqualNode does not
+	// compare, and morphing resets it to the rendered value.
+	return !(next && current.isEqualNode(next) && !hasFormControl(next));
+}
+
+function hasFormControl(node) {
+	return node instanceof Element && (node.matches("input, textarea, select") || node.querySelector("input, textarea, select") !== null);
 }
 
 // The contents of an External without children belong to TS and those of a
