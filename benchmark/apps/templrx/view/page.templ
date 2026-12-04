@@ -29,3 +29,17 @@ templ CounterPage() {
 		@Counter()
 	}
 }
+
+// SSRPage is a page with the templrx table rendered on the server, to measure
+// hydration. SSRPlainPage is the same table as plain templ, without templrx.
+templ SSRPage(rows []Row) {
+	@Page("templrx ssr") {
+		@SSRTableRx(rows)
+	}
+}
+
+templ SSRPlainPage(rows []Row) {
+	@Page("templ ssr") {
+		@SSRTable(rows)
+	}
+}

@@ -7,10 +7,11 @@
     "bench:size": "node scripts/size.mjs",
     "bench:ssr": "node scripts/ssr.mjs",
     "bench:client": "node scripts/client.mjs",
-    "bench": "npm run build && npm run bench:size && npm run bench:ssr && npm run bench:client && npm run bench:client:cold && npm run bench:child",
+    "bench": "npm run build && npm run bench:size && npm run bench:ssr && npm run bench:client && npm run bench:client:cold && npm run bench:child && npm run bench:hydrate",
     "profile:templrx": "node scripts/profile-templrx.mjs",
     "bench:child": "node scripts/child.mjs",
-    "bench:client:cold": "WARMUP=0 OUT=client-cold.json node scripts/client.mjs"
+    "bench:client:cold": "WARMUP=0 OUT=client-cold.json node scripts/client.mjs",
+    "bench:hydrate": "node scripts/hydrate.mjs"
   },
   "dependencies": {
     "@vue/server-renderer": "^3.5.47",
