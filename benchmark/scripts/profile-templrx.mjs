@@ -1,17 +1,22 @@
 // CPU profile of one templrx operation, aggregated by function (self time), to see where the time goes.
-// Usage: node scripts/profile-templrx.mjs [select|replace|swap]
+// Usage: node scripts/profile-templrx.mjs [select|replace|swap|parent]
 import { launchChrome, startTemplrx, url } from "./lib.mjs";
 
 const op = process.argv[2] ?? "select";
-const clicks = { select: "#tbody > tr:nth-child(2) a.lbl", replace: "#run", swap: "#swaprows" };
+const clicks = { select: "#tbody > tr:nth-child(2) a.lbl", replace: "#run", swap: "#swaprows", parent: "#bump" };
 
 const server = await startTemplrx(8090);
 const browser = await launchChrome();
 try {
 	const page = await browser.newPage();
-	await page.goto(url("templrx", "bench"));
-	await page.click("#run");
-	await page.waitForFunction(() => document.querySelectorAll("#tbody > tr").length === 1000);
+	if (op === "parent") {
+		await page.goto(url("templrx", "rows"));
+		await page.waitForSelector("#r500 a.lbl[data-rx-on-click]");
+	} else {
+		await page.goto(url("templrx", "bench"));
+		await page.click("#run");
+		await page.waitForFunction(() => document.querySelectorAll("#tbody > tr").length === 1000);
+	}
 	const cdp = await page.context().newCDPSession(page);
 	await cdp.send("Profiler.enable");
 	await cdp.send("Profiler.setSamplingInterval", { interval: 100 });

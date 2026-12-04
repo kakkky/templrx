@@ -7,9 +7,12 @@ import (
 )
 
 // RowList renders 1,000 RowItem components. Each keeps its own state, so
-// toggling one row changes the state of one child component only.
+// toggling one row changes the state of one child component only. Bumping
+// changes the state of RowList itself; the rows stay the same.
 templ RowList() {
 	{{ rows := templrx.State(BuildRows(1, 1000)) }}
+	{{ bumps := templrx.State(0) }}
+	<button id="bump" type="button" { templrx.OnClick(func() { bumps++ })... }>Bumped { strconv.Itoa(bumps) } times</button>
 	<div id="list">
 		for _, r := range rows {
 			@RowItem(r)
