@@ -404,6 +404,7 @@ class Root {
 		this.instance = new Instance(this, null, this.name);
 		this.dirty = new Set();
 		this.changed = new Set(); // dirty because state was assigned
+		this.hydrating = false; // during the first render, of the server's markup
 		this.scheduled = false;
 		this.alive = true;
 		this.setProps(el.getAttribute("data-props"));
@@ -526,7 +527,10 @@ class Root {
 		for (let a = inst.parent; a; a = a.parent) a.patch = null;
 		if (!patch(el, inst, buf.parts)) {
 			inst.patch = null;
-			morph(el, buf.parts.join(""));
+			const html = buf.parts.join("");
+			// When hydrating, the server usually rendered exactly this: then
+			// there is nothing to parse or morph.
+			if (!(this.hydrating && el.innerHTML === html)) morph(el, html);
 			inst.patch = { parts: buf.parts, holes: null };
 			// A skipped child whose DOM morph could not keep (it was not where
 			// expected) is rendered now.
@@ -944,7 +948,9 @@ function hydrate(el) {
 	}
 	const root = new Root(el);
 	roots.set(el, root);
+	root.hydrating = true;
 	root.render();
+	root.hydrating = false;
 }
 
 // ---- Externals ----

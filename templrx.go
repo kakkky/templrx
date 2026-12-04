@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sync"
 
 	"github.com/a-h/templ"
 	"github.com/kakkky/hotwire-go/turbo"
@@ -47,12 +48,21 @@ func Persist[T any](initial T) T {
 // typed event from package webapi. The browser re-renders the component
 // after the handler runs.
 
-// Handlers render nothing on the server. The browser renders the component
-// again when it hydrates it, and that render adds data-rx-on-<event> with the
-// handler id.
-func eventAttr(string) templ.Attributes {
-	return nil
+// The server renders the same handler attribute as the browser, so that the
+// browser's first render (hydration) finds the server's markup unchanged. The
+// attribute only marks the element; the handler is found by the order of the
+// elements its component rendered.
+func eventAttr(name string) templ.Attributes {
+	if a, ok := eventAttrCache.Load(name); ok {
+		return a.(templ.Attributes)
+	}
+	a := templ.Attributes{"data-rx-on-" + name: ""}
+	eventAttrCache.Store(name, a)
+	return a
 }
+
+// eventAttrCache holds one read-only attribute map per event.
+var eventAttrCache sync.Map
 
 // External declares a component implemented in TypeScript.
 //

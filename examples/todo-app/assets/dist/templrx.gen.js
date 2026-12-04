@@ -6015,6 +6015,7 @@ var Root = class {
     this.instance = new Instance(this, null, this.name);
     this.dirty = /* @__PURE__ */ new Set();
     this.changed = /* @__PURE__ */ new Set();
+    this.hydrating = false;
     this.scheduled = false;
     this.alive = true;
     this.setProps(el.getAttribute("data-props"));
@@ -6120,7 +6121,8 @@ var Root = class {
     for (let a = inst.parent; a; a = a.parent) a.patch = null;
     if (!patch(el, inst, buf.parts)) {
       inst.patch = null;
-      morph(el, buf.parts.join(""));
+      const html = buf.parts.join("");
+      if (!(this.hydrating && el.innerHTML === html)) morph(el, html);
       inst.patch = { parts: buf.parts, holes: null };
       for (const missing of el.querySelectorAll("templrx-component[data-rx-skip]")) {
         missing.removeAttribute("data-rx-skip");
@@ -6454,7 +6456,9 @@ function hydrate(el) {
   }
   const root = new Root(el);
   roots.set(el, root);
+  root.hydrating = true;
   root.render();
+  root.hydrating = false;
 }
 function updateExternal(el, props) {
   const name = el.getAttribute("data-name");
