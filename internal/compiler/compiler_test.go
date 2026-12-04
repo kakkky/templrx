@@ -64,10 +64,12 @@ func TestCompile(t *testing.T) {
 		"function ok$Counter(start, items, tags)",
 		"const count = $rxcore.State(() => start);",
 		"count.v = ok$double(count.v);",
-		"function ok$Label(it)",                                  // reachable plain templ component
-		"function ok$double(n)",                                  // reachable helper
-		`$rxcore.registerComponent("example.com/app/ok.Counter"`, // hydration entry
-		"new Map(Object.entries(x)",                              // map props are decoded
+		"function ok$Label(it)",                                                         // reachable plain templ component
+		"function ok$double(n)",                                                         // reachable helper
+		`$rxcore.registerComponent("example.com/app/ok.Counter"`,                        // hydration entry
+		"new Map(Object.entries(x)",                                                     // map props are decoded
+		"const picked = $rxcore.Persist(() => tags, (x) => x == null ? null : new Map(", // persisted maps are decoded from storage
+		"\n$rxcore.start();\n",                                                          // the module is the bundle entry
 	} {
 		if !strings.Contains(out.JS, want) {
 			t.Errorf("output does not contain %q\n%s", want, out.JS)
