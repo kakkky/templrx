@@ -39,8 +39,9 @@ Everything here is open to change.
   the runtime cancels Turbo's morph and re-renders with the new props. Slots inside the payload are
   rendered empty with `data-rx-keep`, so they keep the browser's contents. A full page refresh
   (morph) instead syncs slot contents from the new page.
-- Components rendered inside a slot are roots: `Slot` clears the nesting marker on the server, and
-  the runtime treats a slot as a boundary for hydration, events, and Externals.
+- Inside a slot the same rules apply as on the page around components, since both belong to the
+  server: a component in a slot works like one placed directly on the page. The enclosing component
+  neither renders, nor handles events of, nor mounts Externals in what is inside its slots.
 - The Go-held list with local reordering (and the Sortable External) was dropped from the example:
   with the list in a slot, Go cannot see the items. Reordering would need `Before` / `After`
   updates or a server round trip per move.

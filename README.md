@@ -187,8 +187,9 @@ templrx.Respond(w, r, templrx.Remove(components.TodoList, id))
   and `NewSlot[int]` makes the key type checked.
 - `Rerender(component)` sends new props to every instance of a component. It re-renders in place
   and keeps its state; slots inside it keep their contents.
-- Components inside a slot (e.g. a delete button in each row) run on their own and hydrate when
-  they are added.
+- A slot follows the same rules as the rest of the page, because both belong to the server.
+  Components in it (e.g. a delete button in each row) work like components anywhere on the page,
+  including rows added later.
 - Requests that do not come from the templrx runtime (JavaScript disabled) are redirected back.
 
 Turbo-related pieces are built on [hotwire-go](https://github.com/kakkky/hotwire-go); you do not use

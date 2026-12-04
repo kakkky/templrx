@@ -16,10 +16,13 @@ import (
 
 type parentKey struct{}
 
-// WithoutParent returns ctx as if no component were being rendered, so that
-// components rendered with it hydrate on their own (used by templrx.Slot).
-func WithoutParent(ctx context.Context) context.Context {
-	return context.WithValue(ctx, parentKey{}, nil)
+// ServerOwned renders c as content that belongs to the server, like the page
+// outside of any component (used by templrx.Slot). Components in it are
+// rendered the same way as on the page itself.
+func ServerOwned(c templ.Component) templ.Component {
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		return c.Render(context.WithValue(ctx, parentKey{}, nil), w)
+	})
 }
 
 // Component marks a templ component that runs in the browser. The outermost

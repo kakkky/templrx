@@ -42,7 +42,9 @@ type rerenderKey struct{}
 //		}
 //	</ul>
 //
-// Components inside a slot run on their own.
+// The contents are the server's, just like the page around components, so
+// the same rules apply inside: components in a slot work as they would
+// anywhere on the page.
 func Slot[K comparable](s SlotID[K]) templ.Component {
 	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
 		// Rerender only sends props; the slot keeps what the browser has.
@@ -53,9 +55,7 @@ func Slot[K comparable](s SlotID[K]) templ.Component {
 		if _, err := io.WriteString(w, `<templrx-slot id="`+templ.EscapeString(s.id)+`">`); err != nil {
 			return err
 		}
-		// Components inside the slot are not rendered by the enclosing
-		// component in the browser, so they hydrate on their own.
-		if err := templ.GetChildren(ctx).Render(runtime.WithoutParent(templ.ClearChildren(ctx)), w); err != nil {
+		if err := runtime.ServerOwned(templ.GetChildren(ctx)).Render(templ.ClearChildren(ctx), w); err != nil {
 			return err
 		}
 		_, err := io.WriteString(w, `</templrx-slot>`)
