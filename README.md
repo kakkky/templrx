@@ -245,7 +245,7 @@ templrx dev [-o dir] package                watch .templ/.go/.ts, regenerate, re
 
 1. `templ generate` produces `*_templ.go` as usual.
 2. `templrx generate` wraps the return value of every component that uses templrx with
-   `runtime.Boundary`, which writes `<templrx-component data-name=… data-props=…>` around it on the
+   `runtime.Component`, which writes `<templrx-component data-name=… data-props=…>` around it on the
    server.
 3. It loads the module with full type information and compiles the browser components, and every
    function they reach, from Go to JS. Go values map to plain JS values (numbers, strings, arrays,

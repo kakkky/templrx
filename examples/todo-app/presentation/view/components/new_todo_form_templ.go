@@ -23,7 +23,7 @@ var _ = templrx.External
 // NewTodoForm posts a new todo. The character counter and the disabled state
 // of the button are computed in the browser.
 func NewTodoForm(maxLength int) templ.Component {
-	return templrxruntime.Boundary("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.NewTodoForm", []any{maxLength}, templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+	return templrxruntime.Component("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.NewTodoForm", []any{maxLength}, templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
 			return templ_7745c5c3_CtxErr

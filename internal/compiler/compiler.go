@@ -96,7 +96,7 @@ func Compile(pkgs []*packages.Package, shims Shims) (*Output, error) {
 				if !ok || fn.Body == nil {
 					continue
 				}
-				if boundaryCall(p.TypesInfo, fn) != nil {
+				if componentCall(p.TypesInfo, fn) != nil {
 					obj := p.TypesInfo.Defs[fn.Name]
 					components = append(components, fn)
 					componentObjs = append(componentObjs, obj)
@@ -332,8 +332,8 @@ func (c *compiler) vars() string {
 	return b.String()
 }
 
-// boundaryCall returns the runtime.Boundary call returned by fn, if any.
-func boundaryCall(info *types.Info, fn *ast.FuncDecl) *ast.CallExpr {
+// componentCall returns the runtime.Component call returned by fn, if any.
+func componentCall(info *types.Info, fn *ast.FuncDecl) *ast.CallExpr {
 	if fn.Recv != nil || len(fn.Body.List) != 1 {
 		return nil
 	}
@@ -342,21 +342,21 @@ func boundaryCall(info *types.Info, fn *ast.FuncDecl) *ast.CallExpr {
 		return nil
 	}
 	call, ok := ret.Results[0].(*ast.CallExpr)
-	if !ok || !isPkgFunc(info, call.Fun, rewrite.RuntimePath, "Boundary") || len(call.Args) != 3 {
+	if !ok || !isPkgFunc(info, call.Fun, rewrite.RuntimePath, "Component") || len(call.Args) != 3 {
 		return nil
 	}
 	return call
 }
 
 func componentName(info *types.Info, fn *ast.FuncDecl) string {
-	call := boundaryCall(info, fn)
+	call := componentCall(info, fn)
 	return constString(info, call.Args[0])
 }
 
 // componentBody returns the body of the closure passed to GeneratedTemplate in
 // a browser component. It is where State and Persist may be called.
 func componentBody(info *types.Info, fn *ast.FuncDecl) *ast.BlockStmt {
-	call := boundaryCall(info, fn)
+	call := componentCall(info, fn)
 	if call == nil {
 		return nil
 	}

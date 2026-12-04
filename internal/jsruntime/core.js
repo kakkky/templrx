@@ -148,7 +148,7 @@ export function eventAttrs(type, handler) {
 	return new Map([[`data-rx-on-${type}`, String(id)]]);
 }
 
-export function Boundary(name, _props, inner) {
+export function Component(name, _props, inner) {
 	return {
 		Render(ctx, w) {
 			const r = rendering;
@@ -253,14 +253,15 @@ class Root {
 	}
 
 	dispatch(e) {
+		// Events from inside a slot belong to the server's elements or to the
+		// components hydrated there, which hold their own handler ids.
+		const target = e.target instanceof Element ? e.target : e.target?.parentElement;
+		if (target?.closest("templrx-slot, templrx-component[data-props]") !== this.el) return;
 		const attr = `data-rx-on-${e.type}`;
 		let stopped = false;
 		const event = wrapEvent(e, () => (stopped = true));
 		let handled = false;
 		for (let node = e.target; node; node = node.parentNode) {
-			// Inside a slot, elements belong to the server or to the
-			// components hydrated there.
-			if (node.localName === "templrx-slot") return;
 			if (node.nodeType === Node.ELEMENT_NODE && node.hasAttribute(attr)) {
 				const handler = this.handlers[Number(node.getAttribute(attr))];
 				if (handler) {

@@ -14,23 +14,23 @@ import (
 	"github.com/a-h/templ"
 )
 
-type boundaryKey struct{}
+type parentKey struct{}
 
-// WithoutBoundary returns ctx as if no component were being rendered, so that
+// WithoutParent returns ctx as if no component were being rendered, so that
 // components rendered with it hydrate on their own (used by templrx.Slot).
-func WithoutBoundary(ctx context.Context) context.Context {
-	return context.WithValue(ctx, boundaryKey{}, nil)
+func WithoutParent(ctx context.Context) context.Context {
+	return context.WithValue(ctx, parentKey{}, nil)
 }
 
-// Boundary wraps a component that runs in the browser. The outermost boundary
-// writes the component name and its props so that the browser runtime can
-// hydrate it. Nested boundaries are rendered by their parent in the browser,
-// so they only write the name.
-func Boundary(name string, props []any, c templ.Component) templ.Component {
-	return &boundary{name: name, props: props, inner: c}
+// Component marks a templ component that runs in the browser. The outermost
+// one writes the component name and its props so that the browser runtime can
+// hydrate it. Nested ones are rendered by their parent in the browser, so they
+// only write the name.
+func Component(name string, props []any, c templ.Component) templ.Component {
+	return &component{name: name, props: props, inner: c}
 }
 
-type boundary struct {
+type component struct {
 	name  string
 	props []any
 	inner templ.Component
@@ -38,12 +38,12 @@ type boundary struct {
 
 // ComponentName returns the name the browser runtime knows the component by.
 // templrx.Rerender uses it to address the component.
-func (b *boundary) ComponentName() string {
+func (b *component) ComponentName() string {
 	return b.name
 }
 
-func (b *boundary) Render(ctx context.Context, w io.Writer) error {
-	if ctx.Value(boundaryKey{}) != nil {
+func (b *component) Render(ctx context.Context, w io.Writer) error {
+	if ctx.Value(parentKey{}) != nil {
 		if _, err := io.WriteString(w, `<templrx-component data-name="`+html.EscapeString(b.name)+`">`); err != nil {
 			return err
 		}
@@ -55,7 +55,7 @@ func (b *boundary) Render(ctx context.Context, w io.Writer) error {
 		if _, err := io.WriteString(w, `<templrx-component data-name="`+html.EscapeString(b.name)+`" data-props="`+html.EscapeString(encoded)+`">`); err != nil {
 			return err
 		}
-		ctx = context.WithValue(ctx, boundaryKey{}, true)
+		ctx = context.WithValue(ctx, parentKey{}, true)
 	}
 	if err := b.inner.Render(ctx, w); err != nil {
 		return err

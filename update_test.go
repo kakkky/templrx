@@ -23,7 +23,7 @@ func streamRequest() *http.Request {
 }
 
 func TestRespond(t *testing.T) {
-	board := runtime.Boundary("example.com/app.Board", []any{2}, templrx.Slot(list))
+	board := runtime.Component("example.com/app.Board", []any{2}, templrx.Slot(list))
 	tests := []struct {
 		name    string
 		updates []templrx.Update
@@ -102,8 +102,8 @@ func TestRespondRejectsPlainComponents(t *testing.T) {
 }
 
 func TestSlot(t *testing.T) {
-	item := runtime.Boundary("example.com/app.Item", []any{1}, templ.Raw("x"))
-	board := runtime.Boundary("example.com/app.Board", nil, templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+	item := runtime.Component("example.com/app.Item", []any{1}, templ.Raw("x"))
+	board := runtime.Component("example.com/app.Board", nil, templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
 		return templrx.Slot(list).Render(templ.WithChildren(ctx, item), w)
 	}))
 	var b strings.Builder

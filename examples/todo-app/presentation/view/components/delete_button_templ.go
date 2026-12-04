@@ -19,7 +19,7 @@ var _ = templrx.External
 
 // DeleteButton asks for confirmation before posting the delete form.
 func DeleteButton(id int) templ.Component {
-	return templrxruntime.Boundary("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.DeleteButton", []any{id}, templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
+	return templrxruntime.Component("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.DeleteButton", []any{id}, templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
 			return templ_7745c5c3_CtxErr

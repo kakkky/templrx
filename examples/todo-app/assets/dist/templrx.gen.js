@@ -5812,7 +5812,7 @@ function eventAttrs(type, handler) {
   const id = rendering.handlers.push(handler) - 1;
   return /* @__PURE__ */ new Map([[`data-rx-on-${type}`, String(id)]]);
 }
-function Boundary(name, _props, inner) {
+function Component(name, _props, inner) {
   return {
     Render(ctx, w) {
       const r = rendering;
@@ -5907,12 +5907,13 @@ var Root = class {
     this.syncExternals();
   }
   dispatch(e) {
+    const target = e.target instanceof Element ? e.target : e.target?.parentElement;
+    if (target?.closest("templrx-slot, templrx-component[data-props]") !== this.el) return;
     const attr = `data-rx-on-${e.type}`;
     let stopped = false;
     const event = wrapEvent(e, () => stopped = true);
     let handled = false;
     for (let node = e.target; node; node = node.parentNode) {
-      if (node.localName === "templrx-slot") return;
       if (node.nodeType === Node.ELEMENT_NODE && node.hasAttribute(attr)) {
         const handler = this.handlers[Number(node.getAttribute(attr))];
         if (handler) {
@@ -6180,7 +6181,7 @@ var progress_ring_default = defineExternal((host, props, { onUpdate }) => {
 
 // templrx:templrx:components
 function components$DeleteButton(id) {
-  return Boundary("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.DeleteButton", [id], GeneratedTemplate(((templ_7745c5c3_Input) => {
+  return Component("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.DeleteButton", [id], GeneratedTemplate(((templ_7745c5c3_Input) => {
     let templ_7745c5c3_Err = null;
     const $defers = [];
     let $returned = false;
@@ -6310,7 +6311,7 @@ function components$DeleteButton(id) {
   })));
 }
 function components$NewTodoForm(maxLength) {
-  return Boundary("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.NewTodoForm", [maxLength], GeneratedTemplate(((templ_7745c5c3_Input) => {
+  return Component("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.NewTodoForm", [maxLength], GeneratedTemplate(((templ_7745c5c3_Input) => {
     let templ_7745c5c3_Err = null;
     const $defers = [];
     let $returned = false;
@@ -6537,7 +6538,7 @@ function components$ProgressRing(done, total) {
   }));
 }
 function components$TodoBoard(counts) {
-  return Boundary("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.TodoBoard", [clone(counts)], GeneratedTemplate(((templ_7745c5c3_Input) => {
+  return Component("github.com/kakkky/templrx/examples/todo-app/presentation/view/components.TodoBoard", [clone(counts)], GeneratedTemplate(((templ_7745c5c3_Input) => {
     let templ_7745c5c3_Err = null;
     const $defers = [];
     let $returned = false;

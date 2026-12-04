@@ -55,7 +55,7 @@ func Slot[K comparable](s SlotID[K]) templ.Component {
 		}
 		// Components inside the slot are not rendered by the enclosing
 		// component in the browser, so they hydrate on their own.
-		if err := templ.GetChildren(ctx).Render(runtime.WithoutBoundary(templ.ClearChildren(ctx)), w); err != nil {
+		if err := templ.GetChildren(ctx).Render(runtime.WithoutParent(templ.ClearChildren(ctx)), w); err != nil {
 			return err
 		}
 		_, err := io.WriteString(w, `</templrx-slot>`)

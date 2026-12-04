@@ -2,7 +2,7 @@
 // `templ generate`.
 //
 // Components that use templrx features get their returned component wrapped
-// with runtime.Boundary, which writes the hydration marker and the props.
+// with runtime.Component, which writes the hydration marker and the props.
 // templrx.External calls get the component name and the props attached.
 // The rewrite is textual so the rest of templ's output stays byte-for-byte the
 // same, and it is idempotent: already rewritten files are left alone.
@@ -106,7 +106,7 @@ func File(filename string, src []byte, pkgPath, relDir string) ([]byte, error) {
 			edits = append(edits,
 				edit{
 					pos:  offset(fset, ret.Pos()),
-					text: fmt.Sprintf("%s.Boundary(%q, []any{%s}, ", runtimeAlias, name, propList(params)),
+					text: fmt.Sprintf("%s.Component(%q, []any{%s}, ", runtimeAlias, name, propList(params)),
 				},
 				edit{pos: offset(fset, ret.End()), text: ")"},
 			)
