@@ -52,6 +52,20 @@ Everything here is open to change.
   as `text/plain` and ignored by Turbo, so the example renders full pages (which is the intended
   style anyway).
 
+## webapi from Web IDL
+
+- Event names map to event types not in Web IDL but in `@webref/events`; both come from W3C
+  webref and are vendored in `internal/webapigen/data` (MIT).
+- 133 event handlers are generated (every event that fires at elements). Event names have no
+  word separators, so `collector.go` splits them with a word list (tested for all of them).
+- Reading an input's value goes through the element type
+  (`e.Target().(webapi.HTMLInputElement).Value()`) instead of a hand-written shortcut, to stay
+  faithful to the platform.
+- The runtime receives each event type only once a handler for it is rendered. Bubbling events are
+  handled on the way up (after listeners inside, e.g. Externals); events that do not bubble
+  (`focus`, `mouseenter`) are caught in the capture phase. Handlers get the browser's event object
+  itself.
+
 ## Deviations from the brainstorm
 
 - `State` is a generic function `func State[T any](initial T) T`, not a type alias. A type alias

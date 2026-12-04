@@ -95,7 +95,7 @@ templ NewTodoForm(maxLength int) {
 	{{ title := templrx.State("") }}
 	{{ length := utf8.RuneCountInString(title) }}
 	<form method="post" action="/todos" { templrx.OnSubmit(func() { title = "" })... }>
-		<input name="title" value={ title } { templrx.OnInput(func(e webapi.InputEvent) { title = e.Value() })... }/>
+		<input name="title" value={ title } { templrx.OnInput(func(e webapi.InputEvent) { title = e.Target().(webapi.HTMLInputElement).Value() })... }/>
 		<span>{ strconv.Itoa(length) }/{ strconv.Itoa(maxLength) }</span>
 		<button disabled?={ strings.TrimSpace(title) == "" }>Add</button>
 	</form>
@@ -108,10 +108,11 @@ templ NewTodoForm(maxLength int) {
 - **`templrx.Persist(initial)`** is state kept in the tab's `sessionStorage`: it survives page
   navigation and reloads in the same tab. Its value must be JSON-serializable (checked at compile
   time).
-- **Events**: `OnClick`, `OnDblClick`, `OnInput`, `OnChange`, `OnSubmit`, `OnKeyDown`, `OnKeyUp`,
-  `OnFocus`, `OnBlur`. Handlers are `func()` or take a typed event from package
-  [`webapi`](./webapi). After a handler runs, the component re-renders even if no state changed, so the
-  DOM always reflects Go state.
+- **Events**: one handler per DOM event (`OnClick`, `OnInput`, `OnPointerDown`, `OnFocus`, ... 133
+  in all), generated from the web platform's data. Handlers are `func()` or take the typed event
+  from package [`webapi`](./webapi), whose methods map to the browser's properties and methods
+  (`e.Target().(webapi.HTMLInputElement).Value()`). After a handler runs, the component re-renders
+  even if no state changed, so the DOM always reflects Go state.
 - Plain Go helpers and plain templ components used by a browser component are compiled too.
 
 ### Server round trips
@@ -282,8 +283,8 @@ module types, generics (erased), `if`/`for`/`range`/`switch`/`defer`, labeled `b
 and these packages: `fmt` (Sprint/Sprintf/Errorf), `strconv`, `strings`, `slices`, `errors`, `math`,
 `unicode/utf8`.
 
-Not yet: goroutines and channels, type switches and assertions, `fallthrough`, `goto`, interfaces
-implemented by module types, other packages. Unsupported code is reported by `templrx generate`
+Not yet: goroutines and channels, type switches, type assertions other than to `webapi`
+interfaces, `fallthrough`, `goto`, interfaces implemented by module types, other packages. Unsupported code is reported by `templrx generate`
 with its position.
 
 Semantic differences to keep in mind: `append` and slice expressions copy instead of sharing a
