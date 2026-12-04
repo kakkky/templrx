@@ -371,7 +371,26 @@ class Root {
 function morph(el, html) {
 	const template = document.createElement("template");
 	template.innerHTML = html;
+	removeStaleIds(el, template.content);
 	Idiomorph.morph(el, template.content, { morphStyle: "innerHTML", callbacks: { beforeNodeMorphed: keepExternalContents } });
+}
+
+// Idiomorph never reuses an element whose id is gone from the new content (it
+// only matches elements with an id to ones with the same id), but it scans
+// past such elements for every new node. Replacing a list of rows with ids
+// was O(n²) because of that; removing them first leaves the same result.
+// Elements that still contain an id of the new content are kept: idiomorph
+// moves those descendants into place.
+function removeStaleIds(el, next) {
+	const ids = new Set();
+	for (const n of next.querySelectorAll("[id]")) ids.add(n.getAttribute("id"));
+	for (const old of el.querySelectorAll("[id]")) {
+		if (ids.has(old.getAttribute("id")) || !el.contains(old)) continue;
+		const owner = old.parentElement.closest("templrx-slot, templrx-external:not([data-children])");
+		if (owner && el.contains(owner)) continue;
+		if ([...old.querySelectorAll("[id]")].some((d) => ids.has(d.getAttribute("id")))) continue;
+		old.remove();
+	}
 }
 
 // The contents of an External without children belong to TS and those of a

@@ -5998,7 +5998,19 @@ var Root = class {
 function morph(el, html) {
   const template = document.createElement("template");
   template.innerHTML = html;
+  removeStaleIds(el, template.content);
   Idiomorph.morph(el, template.content, { morphStyle: "innerHTML", callbacks: { beforeNodeMorphed: keepExternalContents } });
+}
+function removeStaleIds(el, next) {
+  const ids = /* @__PURE__ */ new Set();
+  for (const n of next.querySelectorAll("[id]")) ids.add(n.getAttribute("id"));
+  for (const old of el.querySelectorAll("[id]")) {
+    if (ids.has(old.getAttribute("id")) || !el.contains(old)) continue;
+    const owner = old.parentElement.closest("templrx-slot, templrx-external:not([data-children])");
+    if (owner && el.contains(owner)) continue;
+    if ([...old.querySelectorAll("[id]")].some((d) => ids.has(d.getAttribute("id")))) continue;
+    old.remove();
+  }
 }
 function keepExternalContents(current, next) {
   if (next && current instanceof Element && current.localName === "templrx-slot") {
