@@ -1,12 +1,12 @@
-// Package bundle bundles the compiled components, the browser runtime, Turbo,
+// Package bundler bundles the compiled components, the browser runtime, Turbo,
 // and the TypeScript of Externals into a single ES module with esbuild.
 //
 // The entry point is the compiled components, kept in memory as the virtual
 // module "templrx:components". Imports starting with "templrx" are resolved
-// here: the runtime, shims, and Turbo come from the binary (package
-// jsruntime), and "templrx-src:" paths point to the TypeScript of Externals in
-// the module.
-package bundle
+// here: the runtime, shims, and Turbo are the JS files next to this file
+// (embedded by modules.go), and "templrx-src:" paths point to the TypeScript of
+// Externals in the module.
+package bundler
 
 import (
 	"errors"
@@ -15,8 +15,6 @@ import (
 	"strings"
 
 	"github.com/evanw/esbuild/pkg/api"
-
-	"github.com/kakkky/templrx/internal/jsruntime"
 )
 
 const (
@@ -52,7 +50,7 @@ func Build(opts Options) ([]byte, error) {
 				case types:
 					contents = "" // type-only imports; erased by esbuild anyway
 				default:
-					src, ok := jsruntime.Load(args.Path)
+					src, ok := load(args.Path)
 					if !ok {
 						return api.OnLoadResult{}, fmt.Errorf("unknown module %s", args.Path)
 					}

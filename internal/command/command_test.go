@@ -1,4 +1,4 @@
-package main
+package command
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 
 func runApp(t *testing.T, args ...string) (string, error) {
 	t.Helper()
-	app := newApp()
+	app := New()
 	var out bytes.Buffer
 	app.Writer = &out
 	app.ErrWriter = &out

@@ -11,18 +11,18 @@ go get -tool github.com/kakkky/templrx/cmd/templrx
 
 ## templrx generate [--out DIR] [--minify] [MODULE_DIR]
 
-Run after `templ generate`. Rewrites `*_templ.go`, compiles browser components to JS, bundles,
+Run after `templ generate`. Instruments `*_templ.go` (injects templrx's server-side code), compiles browser components to JS, bundles,
 and writes the TS types. Writes:
 
 | File | Notes |
 | --- | --- |
-| `*_templ.go` | rewritten in place; idempotent |
+| `*_templ.go` | instrumented in place; idempotent |
 | `DIR/templrx.gen.js` | one ES module; serve it as a static file |
 | `DIR/templrx.gen.d.ts` | types for `"templrx"` and `"templrx:types"` |
 | `tsconfig.json` | created at the module root only if missing |
 | External `.ts` | starting point, only if the file is missing |
 
-`--out` / `-o` defaults to the module root. Files are only rewritten when their content changes.
+`--out` / `-o` defaults to the module root. Files are only written when their content changes.
 
 ## templrx build [--out DIR] [-- GO_BUILD_ARGS...]
 

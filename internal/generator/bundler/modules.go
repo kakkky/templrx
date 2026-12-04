@@ -1,9 +1,16 @@
-// Package jsruntime embeds the JavaScript that ships in templrx.gen.js: the
-// browser runtime, the shims replacing Go packages, and the vendored Turbo.
+package bundler
+
+// The JavaScript that ships in templrx.gen.js besides the compiled
+// components. Together it is the runtime of the compiled code:
 //
-// Modules are addressed with "templrx..." specifiers that the bundler
-// resolves to the embedded files.
-package jsruntime
+//   - templrx.js: templrx itself (state, rendering, events, Externals, Turbo
+//     integration). User TypeScript imports it as "templrx".
+//   - builtin.js: Go's builtins and value semantics (len, append, ...).
+//   - shim/*.js: Go packages (fmt, strings, ...) and templ's runtime.
+//   - vendor/turbo.js: Turbo.
+//
+// Modules are addressed with "templrx..." specifiers that Build resolves to
+// these embedded files.
 
 import (
 	"embed"
@@ -12,14 +19,14 @@ import (
 	"sync"
 )
 
-//go:embed core.js builtin.js shim/*.js vendor/turbo.js
+//go:embed templrx.js builtin.js shim/*.js vendor/turbo.js
 var files embed.FS
 
 // Specifiers of the embedded modules.
 const (
-	Core    = "templrx" // also what user TypeScript imports
-	Builtin = "templrx:builtin"
-	Turbo   = "templrx:turbo"
+	coreSpecifier    = "templrx" // also what user TypeScript imports
+	builtinSpecifier = "templrx:builtin"
+	turboSpecifier   = "templrx:turbo"
 )
 
 var shimFiles = map[string]string{
@@ -37,15 +44,15 @@ var shimFiles = map[string]string{
 	"unicode/utf8":                      "unicode_utf8",
 }
 
-// Load returns the source of an embedded module.
-func Load(specifier string) (string, bool) {
+// load returns the source of an embedded module.
+func load(specifier string) (string, bool) {
 	var path string
 	switch {
-	case specifier == Core:
-		path = "core.js"
-	case specifier == Builtin:
+	case specifier == coreSpecifier:
+		path = "templrx.js"
+	case specifier == builtinSpecifier:
 		path = "builtin.js"
-	case specifier == Turbo:
+	case specifier == turboSpecifier:
 		path = "vendor/turbo.js"
 	case strings.HasPrefix(specifier, "templrx:shim/"):
 		path = "shim/" + strings.TrimPrefix(specifier, "templrx:shim/") + ".js"
@@ -77,7 +84,7 @@ func (Shims) Module(pkgPath string) (string, map[string]bool, bool) {
 	if v, ok := exportsOnce.Load(pkgPath); ok {
 		return spec, v.(map[string]bool), true
 	}
-	src, _ := Load(spec)
+	src, _ := load(spec)
 	exports := map[string]bool{}
 	for _, m := range exportRe.FindAllStringSubmatch(src, -1) {
 		exports[m[1]] = true

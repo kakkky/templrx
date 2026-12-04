@@ -1,4 +1,4 @@
-package generate
+package generator
 
 import (
 	"os"
@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/kakkky/templrx/internal/compiler"
+	"github.com/kakkky/templrx/internal/generator/compiler"
 )
 
 func TestScaffoldExternal(t *testing.T) {

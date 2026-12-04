@@ -1,7 +1,7 @@
-// Package generate implements `templrx generate`: rewrite the files produced
-// by `templ generate`, compile browser components to JS, bundle them, and
+// Package generator implements `templrx generate`: instrument the files
+// produced by `templ generate`, compile browser components to JS, bundle them, and
 // generate the TS types of Externals.
-package generate
+package generator
 
 import (
 	"bufio"
@@ -15,11 +15,8 @@ import (
 
 	"golang.org/x/tools/go/packages"
 
-	"github.com/kakkky/templrx/internal/bundle"
-	"github.com/kakkky/templrx/internal/compiler"
-	"github.com/kakkky/templrx/internal/jsruntime"
-	"github.com/kakkky/templrx/internal/rewrite"
-	"github.com/kakkky/templrx/internal/tsgen"
+	"github.com/kakkky/templrx/internal/generator/bundler"
+	"github.com/kakkky/templrx/internal/generator/compiler"
 )
 
 const (
@@ -39,11 +36,11 @@ type Options struct {
 }
 
 type Result struct {
-	Rewritten  []string
-	Components int
-	Externals  int
-	BundlePath string
-	BundleSize int
+	Instrumented []string
+	Components   int
+	Externals    int
+	BundlePath   string
+	BundleSize   int
 }
 
 func Run(opts Options) (*Result, error) {
@@ -63,7 +60,7 @@ func Run(opts Options) (*Result, error) {
 	}
 
 	res := &Result{}
-	if res.Rewritten, err = rewriteAll(root, modPath); err != nil {
+	if res.Instrumented, err = instrumentAll(root, modPath); err != nil {
 		return nil, err
 	}
 
@@ -71,13 +68,13 @@ func Run(opts Options) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	compiled, err := compiler.Compile(pkgs, jsruntime.Shims{})
+	compiled, err := compiler.Compile(pkgs, bundler.Shims{})
 	if err != nil {
 		return nil, err
 	}
 	// If something (e.g. a templ watcher) rewrote *_templ.go while we were
 	// loading, the bundle would silently miss components.
-	if stale, err := rewriteAll(root, modPath); err != nil {
+	if stale, err := instrumentAll(root, modPath); err != nil {
 		return nil, err
 	} else if len(stale) > 0 {
 		return nil, fmt.Errorf("%s changed while templrx generate was running; run it again", strings.Join(stale, ", "))
@@ -97,11 +94,11 @@ func Run(opts Options) (*Result, error) {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return nil, err
 	}
-	js, err := bundle.Build(bundle.Options{ModuleRoot: root, ComponentsJS: compiled.JS, Minify: opts.Minify})
+	js, err := bundler.Build(bundler.Options{ModuleRoot: root, ComponentsJS: compiled.JS, Minify: opts.Minify})
 	if err != nil {
 		return nil, err
 	}
-	dts, err := tsgen.Generate(compiled.Externals)
+	dts, err := generateDTS(compiled.Externals)
 	if err != nil {
 		return nil, err
 	}
@@ -142,8 +139,8 @@ func findModule(dir string) (root, modPath string, err error) {
 	}
 }
 
-func rewriteAll(root, modPath string) ([]string, error) {
-	var rewritten []string
+func instrumentAll(root, modPath string) ([]string, error) {
+	var instrumented []string
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -172,7 +169,7 @@ func rewriteAll(root, modPath string) ([]string, error) {
 		if relDir != "." {
 			pkgPath += "/" + filepath.ToSlash(relDir)
 		}
-		out, err := rewrite.File(path, src, pkgPath, relDir)
+		out, err := Instrument(path, src, pkgPath, relDir)
 		if err != nil {
 			return err
 		}
@@ -180,11 +177,11 @@ func rewriteAll(root, modPath string) ([]string, error) {
 			if err := os.WriteFile(path, out, 0o644); err != nil {
 				return err
 			}
-			rewritten = append(rewritten, path)
+			instrumented = append(instrumented, path)
 		}
 		return nil
 	})
-	return rewritten, err
+	return instrumented, err
 }
 
 func load(root string) ([]*packages.Package, error) {

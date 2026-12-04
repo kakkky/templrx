@@ -8,8 +8,6 @@ import (
 	"strings"
 
 	"golang.org/x/tools/go/packages"
-
-	"github.com/kakkky/templrx/internal/rewrite"
 )
 
 // funcCompiler compiles one top-level function (including the closures inside
@@ -550,7 +548,7 @@ func (fc *funcCompiler) isStateCall(e ast.Expr) (string, bool) {
 		return "", false
 	}
 	for _, name := range []string{"State", "Persist"} {
-		if isPkgFunc(fc.info, call.Fun, rewrite.TemplrxPath, name) {
+		if isPkgFunc(fc.info, call.Fun, TemplrxPath, name) {
 			return name, true
 		}
 	}
@@ -581,10 +579,10 @@ func (fc *funcCompiler) assign(s *ast.AssignStmt) {
 				if decode == "" {
 					decode = "null"
 				}
-				fc.line("const %s = $rxcore.persist(() => %s, %s);", name, init, decode)
+				fc.line("const %s = $templrx.persist(() => %s, %s);", name, init, decode)
 				return
 			}
-			fc.line("const %s = $rxcore.state(() => %s);", name, init)
+			fc.line("const %s = $templrx.state(() => %s);", name, init)
 			return
 		}
 	}

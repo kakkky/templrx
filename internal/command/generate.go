@@ -1,4 +1,4 @@
-package main
+package command
 
 import (
 	"context"
@@ -6,16 +6,16 @@ import (
 
 	"github.com/urfave/cli/v3"
 
-	"github.com/kakkky/templrx/internal/generate"
+	"github.com/kakkky/templrx/internal/generator"
 )
 
 func generateCommand() *cli.Command {
 	return &cli.Command{
 		Name:      "generate",
-		Usage:     "rewrite *_templ.go, compile browser components, and write templrx.gen.js",
+		Usage:     "instrument *_templ.go, compile browser components, and write templrx.gen.js",
 		ArgsUsage: "[module dir]",
 		Description: `Run after templ generate. Writes templrx.gen.js and templrx.gen.d.ts to --out,
-rewrites *_templ.go in place, creates tsconfig.json and the .ts of new
+instruments *_templ.go in place, creates tsconfig.json and the .ts of new
 Externals if missing. Files are only written when their content changes.
 
 See ` + "`templrx docs show cli`" + `.`,
@@ -28,13 +28,15 @@ See ` + "`templrx docs show cli`" + `.`,
 			if cmd.Args().Len() > 0 {
 				dir = cmd.Args().First()
 			}
-			return generateOnce(dir, cmd.String("out"), cmd.Bool("minify"))
+			return generate(dir, cmd.String("out"), cmd.Bool("minify"))
 		},
 	}
 }
 
-func generateOnce(dir, out string, minify bool) error {
-	res, err := generate.Run(generate.Options{
+// generate runs templrx generate and reports what it produced. build and dev
+// use it too.
+func generate(dir, out string, minify bool) error {
+	res, err := generator.Run(generator.Options{
 		Dir:    dir,
 		Out:    out,
 		Minify: minify,
@@ -43,7 +45,7 @@ func generateOnce(dir, out string, minify bool) error {
 	if err != nil {
 		return err
 	}
-	fmt.Printf("templrx: %d component(s), %d external(s), rewrote %d file(s) -> %s (%d KB)\n",
-		res.Components, res.Externals, len(res.Rewritten), res.BundlePath, res.BundleSize/1024)
+	fmt.Printf("templrx: %d component(s), %d external(s), instrumented %d file(s) -> %s (%d KB)\n",
+		res.Components, res.Externals, len(res.Instrumented), res.BundlePath, res.BundleSize/1024)
 	return nil
 }

@@ -39,13 +39,13 @@ navigation and reloads in the same tab and starts from `initial` in a new tab.
 Spread a binder into the element's attributes:
 
 ```templ
-<input { templrx.OnInput(func(e dom.InputEvent) { q = e.Value() })... }/>
+<input { templrx.OnInput(func(e webapi.InputEvent) { q = e.Value() })... }/>
 <form { templrx.OnSubmit(func() { title = "" })... }>
 ```
 
 Binders: `OnClick`, `OnDblClick`, `OnInput`, `OnChange`, `OnSubmit`, `OnKeyDown`, `OnKeyUp`,
 `OnFocus`, `OnBlur`. Each takes `func()` or a func receiving the typed event from
-`github.com/kakkky/templrx/dom` (`MouseEvent`, `InputEvent`, `KeyboardEvent`, `FocusEvent`,
+`github.com/kakkky/templrx/webapi` (`MouseEvent`, `InputEvent`, `KeyboardEvent`, `FocusEvent`,
 `SubmitEvent`). Call `e.PreventDefault()` inside the handler.
 
 After a handler runs the component re-renders, even if no state changed. Re-renders happen right

@@ -55,7 +55,7 @@ Serve `./static/templrx.gen.js` with your existing static file setup (`http.File
 //go:generate go tool templrx generate -o ./static
 ```
 
-`templrx generate` rewrites `*_templ.go` in place. Do not run `templ generate --watch` alongside
+`templrx generate` instruments `*_templ.go` in place. Do not run `templ generate --watch` alongside
 it; use `templrx dev` instead (see `cli`).
 
 ## Example

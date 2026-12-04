@@ -1,4 +1,4 @@
-package main
+package command
 
 import (
 	"context"
@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/urfave/cli/v3"
+
+	"github.com/kakkky/templrx/internal/toolchain"
 )
 
 func devCommand() *cli.Command {
@@ -29,16 +31,16 @@ Coding agents: do not run this in the foreground; it never exits. Run
 			if cmd.Args().Len() != 1 {
 				return fmt.Errorf("usage: templrx dev [--out DIR] <package>")
 			}
-			return runDev(cmd.Args().First(), cmd.String("out"))
+			return dev(cmd.Args().First(), cmd.String("out"))
 		},
 	}
 }
 
-// runDev is a minimal watch loop. It polls the file tree, so it needs no
+// dev is a minimal watch loop. It polls the file tree, so it needs no
 // platform-specific watcher.
 //
 // TODO: reload the browser like templ's -proxy does.
-func runDev(pkg, out string) error {
+func dev(pkg, out string) error {
 	fmt.Fprintln(os.Stderr, "templrx dev: watching for changes; press Ctrl-C to stop. (Coding agents: stop this and use `templrx generate`.)")
 	bin := filepath.Join(os.TempDir(), fmt.Sprintf("templrx-dev-%d", os.Getpid()))
 
@@ -58,19 +60,19 @@ func runDev(pkg, out string) error {
 	}
 	rebuild := func(templChanged, goChanged bool) {
 		if templChanged {
-			if err := templGenerate(); err != nil {
+			if err := toolchain.Templ(); err != nil {
 				fmt.Fprintln(os.Stderr, "templrx dev:", err)
 				return
 			}
 		}
-		if err := generateOnce(".", out, false); err != nil {
+		if err := generate(".", out, false); err != nil {
 			fmt.Fprintln(os.Stderr, "templrx dev:", err)
 			return
 		}
 		if !templChanged && !goChanged && server != nil {
 			return // only TS changed: no restart needed
 		}
-		if err := run("go", "build", "-o", bin, pkg); err != nil {
+		if err := toolchain.GoBuild("-o", bin, pkg); err != nil {
 			fmt.Fprintln(os.Stderr, "templrx dev: build failed")
 			return
 		}

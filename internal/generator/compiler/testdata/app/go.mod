@@ -7,4 +7,4 @@ require (
 	github.com/kakkky/templrx v0.0.0
 )
 
-replace github.com/kakkky/templrx => ../../../..
+replace github.com/kakkky/templrx => ../../../../..
