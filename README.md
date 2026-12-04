@@ -35,6 +35,18 @@ templ Counter(start int) {
 - **TypeScript when you need it.** Wrap JS libraries as *Externals*; their props types are generated
   from the Go signature.
 
+## Documentation
+
+The guides ship inside the CLI and always match the installed version:
+
+```sh
+go tool templrx docs list          # topics as JSON (name, description)
+go tool templrx docs show overview # one topic as Markdown
+```
+
+The same files live in [`internal/docs/topics`](./internal/docs/topics). For coding agents there is
+one skill, [`skills/templrx`](./skills/templrx/SKILL.md), which reads the docs through the CLI.
+
 ## Requirements
 
 - Go 1.26+
@@ -229,10 +241,13 @@ export default defineExternal<Sortable>((host, props, { onUpdate, onUnmount }) =
 ### CLI
 
 ```
-templrx generate [-o dir] [-minify] [dir]   rewrite *_templ.go, compile, bundle, generate TS types
-templrx build [-o dir] [-- go build args]   templ generate → templrx generate -minify → go build
-templrx dev [-o dir] package                watch .templ/.go/.ts, regenerate, restart the server
+templrx generate [--out DIR] [--minify] [DIR]   rewrite *_templ.go, compile, bundle, generate TS types
+templrx build [--out DIR] [-- GO_BUILD_ARGS]    templ generate → templrx generate --minify → go build
+templrx dev [--out DIR] PACKAGE                 watch .templ/.go/.ts, regenerate, restart the server
+templrx docs list | show TOPIC                  built-in documentation
 ```
+
+Run `templrx <command> --help` for details, or `templrx docs show cli`.
 
 `templrx generate` writes:
 

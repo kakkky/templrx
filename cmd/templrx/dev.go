@@ -1,7 +1,7 @@
 package main
 
 import (
-	"flag"
+	"context"
 	"fmt"
 	"io/fs"
 	"os"
@@ -10,20 +10,36 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/urfave/cli/v3"
 )
+
+func devCommand() *cli.Command {
+	return &cli.Command{
+		Name:      "dev",
+		Usage:     "watch, regenerate, and restart the server (runs until interrupted)",
+		ArgsUsage: "<package>",
+		Description: `Watches .templ, .go, and .ts files, regenerates, rebuilds <package>, and
+restarts it. It does not reload the browser yet.
+
+Coding agents: do not run this in the foreground; it never exits. Run
+` + "`templrx generate`" + ` to check a change instead.`,
+		Flags: []cli.Flag{outFlag()},
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			if cmd.Args().Len() != 1 {
+				return fmt.Errorf("usage: templrx dev [--out DIR] <package>")
+			}
+			return runDev(cmd.Args().First(), cmd.String("out"))
+		},
+	}
+}
 
 // runDev is a minimal watch loop. It polls the file tree, so it needs no
 // platform-specific watcher.
 //
 // TODO: reload the browser like templ's -proxy does.
-func runDev(args []string) error {
-	fset := flag.NewFlagSet("dev", flag.ExitOnError)
-	out := fset.String("o", "", "output directory for templrx.gen.js and templrx.gen.d.ts (default: module root)")
-	fset.Parse(args)
-	if fset.NArg() != 1 {
-		return fmt.Errorf("usage: templrx dev [-o dir] package")
-	}
-	pkg := fset.Arg(0)
+func runDev(pkg, out string) error {
+	fmt.Fprintln(os.Stderr, "templrx dev: watching for changes; press Ctrl-C to stop. (Coding agents: stop this and use `templrx generate`.)")
 	bin := filepath.Join(os.TempDir(), fmt.Sprintf("templrx-dev-%d", os.Getpid()))
 
 	var server *exec.Cmd
@@ -47,7 +63,7 @@ func runDev(args []string) error {
 				return
 			}
 		}
-		if err := generateOnce(".", *out, false); err != nil {
+		if err := generateOnce(".", out, false); err != nil {
 			fmt.Fprintln(os.Stderr, "templrx dev:", err)
 			return
 		}

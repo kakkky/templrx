@@ -86,6 +86,11 @@ Everything here is open to change.
 - The server encodes props with a reflection-based encoder that keeps Go field names and ignores
   `json` tags, because compiled code accesses fields by their Go names.
 - `templrx dev` polls the file tree (no watcher dependency) and does not reload the browser yet.
+- The CLI uses urfave/cli v3 and is documented for people and coding agents alike (following
+  https://zenn.dev/shunsuke_suzuki/articles/make-cli-ai-friendly): topic guides with frontmatter
+  in `internal/docs/topics`, embedded and served by `templrx docs list` (JSON) / `docs show`;
+  `--help`, `--version`, and every error point to them; `dev` warns agents not to run it in the
+  foreground; one skill (`skills/templrx`) reads the docs through the CLI.
 
 ## Verified in the example
 

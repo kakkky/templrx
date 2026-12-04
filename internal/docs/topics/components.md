@@ -1,0 +1,71 @@
+---
+description: Read when writing or changing a templ component that runs in the browser - State, Persist, event handlers, props, and nesting rules.
+---
+# Components
+
+A component is a plain templ function. Calling any of `templrx.State`, `templrx.Persist`, or an
+event binder (`templrx.OnClick`, ...) inside it makes it run in the browser too. Callers do not
+need to know.
+
+## State
+
+```templ
+templ Filter() {
+	{{ selected := templrx.State("all") }}
+	<button { templrx.OnClick(func() { selected = "done" })... }>{ selected }</button>
+}
+```
+
+- Declare with `{{ x := templrx.State(initial) }}` and change with plain assignment.
+  Assigning re-renders the component.
+- Call `State` at the top level of the component body: not inside `if`, `for`, or a closure.
+  The compiler rejects other placements.
+- State is not sent from the server. The initial value is computed again in the browser.
+- State is kept when the server answers a form (redirect back or `templrx.Respond`). It resets
+  when the component is created again (e.g. navigating to another page and back).
+
+## Persist
+
+`{{ x := templrx.Persist(initial) }}` is State stored in the tab's `sessionStorage`. It survives
+navigation and reloads in the same tab and starts from `initial` in a new tab.
+
+- The value must survive JSON: no funcs, channels, or interfaces; map keys must be strings or
+  integers. The compiler checks this.
+- The server always renders `initial`, so after a reload the stored value appears when the
+  component hydrates.
+
+## Events
+
+Spread a binder into the element's attributes:
+
+```templ
+<input { templrx.OnInput(func(e dom.InputEvent) { q = e.Value() })... }/>
+<form { templrx.OnSubmit(func() { title = "" })... }>
+```
+
+Binders: `OnClick`, `OnDblClick`, `OnInput`, `OnChange`, `OnSubmit`, `OnKeyDown`, `OnKeyUp`,
+`OnFocus`, `OnBlur`. Each takes `func()` or a func receiving the typed event from
+`github.com/kakkky/templrx/dom` (`MouseEvent`, `InputEvent`, `KeyboardEvent`, `FocusEvent`,
+`SubmitEvent`). Call `e.PreventDefault()` inside the handler.
+
+After a handler runs the component re-renders, even if no state changed. Re-renders happen right
+after the event finishes dispatching, so a form submission still sends the values from before a
+handler cleared them.
+
+## Props
+
+Props are the function arguments.
+
+- The outermost component on the page gets its props from the server as JSON. They must be
+  serializable: no funcs (an error is returned while rendering).
+- Struct fields keep their Go names in the browser; `json` tags are ignored.
+- A component rendered by another component gets its props directly as values, funcs included.
+
+## Nesting
+
+Components can render other components. A child's state is kept by its name and call order
+within the parent. There are no keys yet, so state can move to another item when a list is
+reordered.
+
+Plain templ components and Go helper functions called by a component are compiled too. See
+`go-subset` for what they may use.

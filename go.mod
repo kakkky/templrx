@@ -6,6 +6,7 @@ require (
 	github.com/a-h/templ v0.3.1070
 	github.com/evanw/esbuild v0.28.2
 	github.com/kakkky/hotwire-go v0.4.0
+	github.com/urfave/cli/v3 v3.14.0
 	golang.org/x/tools v0.53.0
 )
 

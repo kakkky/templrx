@@ -1,27 +1,38 @@
 package main
 
 import (
-	"flag"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
+
+	"github.com/urfave/cli/v3"
 )
 
-func runBuild(args []string) error {
-	fs := flag.NewFlagSet("build", flag.ExitOnError)
-	out := fs.String("o", "", "output directory for templrx.gen.js and templrx.gen.d.ts (default: module root)")
-	fs.Parse(args)
-	goArgs := fs.Args()
-	if len(goArgs) == 0 {
-		goArgs = []string{"./..."}
+func buildCommand() *cli.Command {
+	return &cli.Command{
+		Name:      "build",
+		Usage:     "templ generate, templrx generate --minify, then go build",
+		ArgsUsage: "[-- go build args]",
+		Description: `Arguments after -- are passed to go build (default ./...).
+
+Example:
+   templrx build -o assets/dist -- -o bin/server ./cmd/server`,
+		Flags: []cli.Flag{outFlag()},
+		Action: func(ctx context.Context, cmd *cli.Command) error {
+			goArgs := cmd.Args().Slice()
+			if len(goArgs) == 0 {
+				goArgs = []string{"./..."}
+			}
+			if err := templGenerate(); err != nil {
+				return err
+			}
+			if err := generateOnce(".", cmd.String("out"), true); err != nil {
+				return err
+			}
+			return run("go", append([]string{"build"}, goArgs...)...)
+		},
 	}
-	if err := templGenerate(); err != nil {
-		return err
-	}
-	if err := generateOnce(".", *out, true); err != nil {
-		return err
-	}
-	return run("go", append([]string{"build"}, goArgs...)...)
 }
 
 // templGenerate prefers the templ version pinned with `go get -tool`.
