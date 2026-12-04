@@ -66,3 +66,14 @@ console.log(`| --- | ---: | ---: | ---: |`);
 for (const [name, r] of Object.entries(ssr.results)) {
 	console.log(`| ${name} | ${f1(r[10].usPerOp)} | ${f1(r[1000].usPerOp)} | ${r[1000].bytes.toLocaleString("en")} |`);
 }
+
+const rt = load("roundtrip.json");
+for (const rows of [...new Set(rt.runs.map((r) => r.rows))]) {
+	console.log(`\n#### request to render, ${rows.toLocaleString("en")} rows (median ms, ${rt.samples} samples)\n`);
+	console.log(`| network | CPU | app | TTFB | FCP | rows shown | interactive | add a row | update a row |`);
+	console.log(`| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |`);
+	for (const r of rt.runs.filter((r) => r.rows === rows)) {
+		const f = (x) => (x === null ? "–" : x.toFixed(0));
+		console.log(`| ${r.network} | ${r.cpu}× | ${r.app} | ${f(r.ttfb)} | ${f(r.fcp)} | ${f(r.visible)} | ${f(r.ready)} | ${f(r.add)} | ${f(r.update)} |`);
+	}
+}
