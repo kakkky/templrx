@@ -9,13 +9,14 @@ import (
 	"github.com/kakkky/templrx/webapi"
 )
 
-// NewTodoForm posts a new todo. The character counter and the disabled state
-// of the button are computed in the browser.
+// NewTodoForm posts a new todo. The character counter, the disabled state of
+// the button, and the focus outline are computed in the browser.
 templ NewTodoForm(maxLength int) {
 	{{ title := templrx.State("") }}
+	{{ focused := templrx.State(false) }}
 	{{ length := utf8.RuneCountInString(title) }}
 	<form
-		class="new-todo"
+		class={ "new-todo", templ.KV("focused", focused) }
 		method="post"
 		action="/todos"
 		{ templrx.OnSubmit(func() { title = "" })... }
@@ -26,7 +27,9 @@ templ NewTodoForm(maxLength int) {
 			placeholder="What needs to be done?"
 			autocomplete="off"
 			value={ title }
-			{ templrx.OnInput(func(e webapi.InputEvent) { title = e.Value() })... }
+			{ templrx.OnInput(func(e webapi.InputEvent) { title = e.Target().(webapi.HTMLInputElement).Value() })... }
+			{ templrx.OnFocus(func() { focused = true })... }
+			{ templrx.OnBlur(func() { focused = false })... }
 		/>
 		<span class={ "counter", templ.KV("over", length > maxLength) }>
 			{ strconv.Itoa(length) }/{ strconv.Itoa(maxLength) }

@@ -231,3 +231,7 @@ code {
 	border-radius: 8px;
 	background: var(--card);
 }
+
+.new-todo.focused input {
+	border-color: var(--accent);
+}
