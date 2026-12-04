@@ -22,17 +22,28 @@ Everything here is open to change.
 - The Turbo JS itself stays vendored in the bundle (not hotwire-go's CDN `ScriptImport`), because
   the runtime imports Turbo's `morphChildren`. Keep the vendored version equal to hotwire-go's
   `turboVersion` (both 8.0.23).
-- Delivery (SSE, brokers, sessions) is not templrx's job: templrx is about reactive UI. An earlier
-  `Hub` that wrapped hotwire-go's SSE broadcasting was removed. Push with hotwire-go directly:
-  `turbo.Broadcast(ctx, sb, ch, templrx.Rerender(c))`.
-- `Rerender(component)` broadcasts nothing; it only builds
-  `<turbo-stream action="replace" method="morph" targets="templrx-component[data-name=…][data-props]">`.
-  The runtime cancels Turbo's morph of the root and re-renders with the new props, so state is kept.
-  Components are addressed by name, so no DOM ids are involved; only hydrated roots receive it.
-- The server changes a component only by sending new props (`Rerender`). Turbo Stream actions
-  that edit DOM (append, remove, ...) are for the DOM around components; inside a component they
-  would be undone by the next render. Appending HTML that contains a component hydrates it, and
-  removing it tears it down (checked in the browser).
+- Delivery (SSE, brokers, sessions) is not templrx's job: templrx is about reactive UI and the
+  responses to forms. An earlier `Hub` wrapping hotwire-go's SSE broadcasting was removed.
+- Ownership model: plain templ (server), components (Go in the browser, from props and state),
+  slots (server-owned regions inside components), Externals (TypeScript). A component never
+  re-renders slot or External contents.
+- `NewSlot[K](id)` defines a slot once as a typed value shared by templ and handlers. `SlotKey(s, k)`
+  turns a key into the element id `<slot id>-<k>`, so ids are never written by hand, keys are type
+  checked, and ids from different slots cannot collide. `SlotKey` is deliberately not called `Key`:
+  keys for Go-rendered lists (child state identity) are a separate, still open topic.
+- Server updates: `Respond(w, r, updates...)` writes Turbo Streams (or redirects back to the
+  referrer when the request does not come from Turbo). Updates are `Append` / `Prepend` (slot),
+  `Replace` / `Remove` (element in a slot, by key), and `Rerender(component)` (new props for a
+  component, state kept). This removes the need to re-read a whole list after a form.
+- `Rerender` builds `<turbo-stream action="replace" method="morph" targets="templrx-component[data-name=…][data-props]">`;
+  the runtime cancels Turbo's morph and re-renders with the new props. Slots inside the payload are
+  rendered empty with `data-rx-keep`, so they keep the browser's contents. A full page refresh
+  (morph) instead syncs slot contents from the new page.
+- Components rendered inside a slot are roots: `Slot` clears the nesting marker on the server, and
+  the runtime treats a slot as a boundary for hydration, events, and Externals.
+- The Go-held list with local reordering (and the Sortable External) was dropped from the example:
+  with the list in a slot, Go cannot see the items. Reordering would need `Before` / `After`
+  updates or a server round trip per move.
 - `Frame` and `Lazy` are server-only. Using them inside a browser component is a
   compile error, because content Turbo loads into a frame is not Go state and would be morphed away
   by the next render.
@@ -72,10 +83,11 @@ Everything here is open to change.
 Hydration of server HTML, `State` / `Persist` / `OnClick` / `OnInput` / `OnSubmit`, nested
 stateful components, plain templ components compiled on demand, Go helpers with `slices`,
 `strconv`, `strings`, `unicode/utf8`, an External with children calling back into Go (native drag
-and drop), TS type generation (checked with `tsc`), form round trips keeping state, Persist across
-navigation, idempotent regeneration, the minified bundle, a form answered with `Rerender`, a lazy
-frame, and frame navigation. (An earlier SSE push also kept another tab's filter and half-typed
-input; it is the same `Rerender` path.)
+and drop; verified before the example moved its list into a slot and dropped it), TS type generation (checked with `tsc`), form round trips keeping state, Persist across
+navigation, idempotent regeneration, the minified bundle, a lazy frame, frame navigation, and slot
+updates: append / replace / remove answered as Turbo Streams with new counts via `Rerender`, rows
+added later hydrating their `DeleteButton`, the canvas External redrawing on `onUpdate`, and a
+page refresh syncing slot contents while keeping the filter.
 
 ## Open ideas
 
@@ -93,6 +105,8 @@ input; it is the same `Rerender` path.)
 - Addressing a single instance (keys) for `Rerender`; today every instance with the same name
   receives the props.
 - `Rerender` ships the server-rendered HTML too, though the browser only reads `data-props`.
+- A root component's `{ children... }` outside a `Slot` renders nothing in the browser, so the
+  server-rendered children disappear on the first re-render. It should become a compile error.
 
 ## Known gaps
 

@@ -29,8 +29,8 @@ templ Counter(start int) {
 - **No JSON APIs.** Talk to the server with plain HTML forms and links. Responses are HTML, applied
   with morphing ([Turbo](https://turbo.hotwired.dev) is bundled and hidden), and components keep
   their state across it.
-- **Server-driven updates without client code.** A handler can answer with new props for a
-  component; it re-renders and keeps its local state.
+- **Small server updates.** A handler answers a form with just what changed: a row appended to a
+  list, one row replaced, new props for a component. No redirect, no re-reading the whole list.
 - **Drop-in.** Add `templrx generate` after `templ generate` and one line to your layout.
 - **TypeScript when you need it.** Wrap JS libraries as *Externals*; their props types are generated
   from the Go signature.
@@ -102,8 +102,8 @@ templ NewTodoForm(maxLength int) {
 
 ### Server round trips
 
-Use forms and links. After a form redirects back (303), the page is morphed and components that are
-still on the page keep their state while receiving new props from the server.
+Use forms and links. Answer a form either with a redirect back (303), after which the page is
+morphed and components keep their state, or with updates (see below).
 
 ### Partial navigation and lazy loading
 
@@ -121,25 +121,76 @@ The server keeps rendering full pages; the browser takes the Frame with the same
 response. Frames are server-side markup: put browser components inside a Frame, not the other way
 around.
 
-### Updating a component from the server
+### Who owns what
+
+A page has four kinds of regions:
+
+- **Plain templ**, rendered by the server. Changed by navigation, `Frame`, and `Lazy`.
+- **Components**, rendered by Go in the browser from props and state. Changed by user events
+  (state) and by the server (new props).
+- **Slots**, regions inside a component whose contents belong to the server. Changed by the server,
+  item by item.
+- **Externals**, rendered by TypeScript.
+
+A component never re-renders the contents of a slot or of an External placed in it.
+
+### Slots and server updates
+
+Define a slot once and share it between templ and handlers:
 
 ```go
-func (h *Handler) Toggle(w http.ResponseWriter, r *http.Request) {
-	// ...update the data...
-	turbo.StreamHeader(w)
-	templrx.Rerender(components.TodoBoard(vm)).Render(r.Context(), w)
+// TodoList is the server-owned list of todos, keyed by todo ID.
+var TodoList = templrx.NewSlot[int]("todo-list")
+```
+
+Place it in a component. The caller passes the initial contents as children:
+
+```templ
+templ TodoBoard(counts TodoCounts) {
+	{{ filter := templrx.Persist("all") }}
+	… filter buttons, counts …
+	<ul data-filter={ filter }>
+		@templrx.Slot(TodoList) {
+			{ children... }
+		}
+	</ul>
+}
+
+templ TodoRow(t TodoItem) {
+	<li { templrx.SlotKey(TodoList, t.ID)... }>{ t.Title }</li>
 }
 ```
 
-`templrx.Rerender(component)` is a Turbo Stream that sends new props to every instance of the
-component on the page. The instances re-render in place and keep their state, exactly like after a
-redirect back. Return it from a form submission as above, or deliver it any other way Turbo Streams
-can travel (for example over server-sent events with
-[hotwire-go](https://github.com/kakkky/hotwire-go)).
+```templ
+@components.TodoBoard(counts) {
+	for _, t := range todos {
+		@components.TodoRow(t)
+	}
+}
+```
 
-Sending new props is the only way the server changes a component: its DOM is derived from props
-and state. Around components, any Turbo Stream action of hotwire-go works with DOM ids, and
-appended HTML may contain components, which hydrate on insertion.
+Answer forms with `templrx.Respond`:
+
+```go
+templrx.Respond(w, r,
+	templrx.Append(components.TodoList, components.TodoRow(t)),     // or Prepend
+	templrx.Rerender(components.TodoBoard(counts)),                 // new props, state kept
+)
+templrx.Respond(w, r, templrx.Replace(components.TodoList, t.ID, components.TodoRow(t)))
+templrx.Respond(w, r, templrx.Remove(components.TodoList, id))
+```
+
+- `Append`, `Prepend`, `Replace`, and `Remove` change the slot. `SlotKey` gives each element an id
+  derived from the slot and the key, so `Replace` and `Remove` address it without hand-written ids,
+  and `NewSlot[int]` makes the key type checked.
+- `Rerender(component)` sends new props to every instance of a component. It re-renders in place
+  and keeps its state; slots inside it keep their contents.
+- Components inside a slot (e.g. a delete button in each row) run on their own and hydrate when
+  they are added.
+- Requests that do not come from the templrx runtime (JavaScript disabled) are redirected back.
+
+Turbo-related pieces are built on [hotwire-go](https://github.com/kakkky/hotwire-go); you do not use
+it directly. templrx does not deliver anything over SSE or WebSockets.
 
 ### Externals (TypeScript)
 
@@ -199,9 +250,9 @@ templrx dev [-o dir] package                watch .templ/.go/.ts, regenerate, re
 4. In the browser, the custom element hydrates: it runs the compiled component with the decoded
    props, morphs the result into the DOM, and delegates events to the Go closures.
 
-Turbo-related server pieces (meta tags, frames, streams) are built on
-[hotwire-go](https://github.com/kakkky/hotwire-go). templrx does not deliver anything over SSE or
-WebSockets itself.
+Slots and server updates use Turbo Streams; the runtime keeps components from re-rendering slot
+contents and turns `Rerender` into new props. These pieces are built on
+[hotwire-go](https://github.com/kakkky/hotwire-go).
 
 ## Supported Go in browser components
 
@@ -220,9 +271,8 @@ backing array; integers are JS numbers (no overflow wrapping, 53-bit precision).
 ## Example
 
 [`examples/todo-app`](./examples/todo-app) is a small todo app with a layered layout, showing
-state, persisted state, nested components, plain templ components compiled on demand, an External
-written in TypeScript, form round trips, a form answered with new props (`Rerender`), a lazy frame,
-and a frame that navigates on its own.
+state, persisted state, a server-owned slot updated item by item, components hydrating inside the
+slot, an External drawing on a canvas, a lazy frame, and a frame that navigates on its own.
 
 ```sh
 cd examples/todo-app
