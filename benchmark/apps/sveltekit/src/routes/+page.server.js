@@ -1,6 +1,4 @@
-import { env } from "$env/dynamic/private";
-
-const api = () => env.GO_API ?? "http://localhost:8110";
+const api = () => process.env.GO_API ?? "http://localhost:8110";
 
 export async function load({ fetch }) {
 	return { rows: await (await fetch(`${api()}/api/rows`)).json() };
