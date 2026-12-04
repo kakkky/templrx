@@ -8,6 +8,7 @@ import { resolve } from "node:path";
 import { frameworks, launchChrome, mean, median, root, startStatic, startTemplrx, stddev, url } from "./lib.mjs";
 
 const SAMPLES = Number(process.env.SAMPLES ?? 10);
+const WARMUP = Number(process.env.WARMUP ?? 5);
 const only = process.env.ONLY?.split(",");
 
 // In-page helpers, installed before each measurement.
@@ -48,55 +49,95 @@ const helpers = () => {
 	};
 };
 
-// Each operation: optional setup (runs in page), then the measured click and its done condition.
+// Each operation runs its setup, repeats the operation warm times in the same page (like the
+// warm-up runs of js-framework-benchmark, so that code paths are compiled and caches are built),
+// then measures it once more. With WARMUP=0 it measures the first interaction after load.
+const run1k = () => bench.step("#run", () => bench.rows().length === 1000);
 const ops = {
 	"create 1,000 rows": {
-		run: () => bench.measure("#run", () => bench.rows().length === 1000),
+		run: async (warm) => {
+			for (let i = 0; i < warm; i++) {
+				await bench.step("#run", () => bench.rows().length === 1000);
+				await bench.step("#clear", () => bench.rows().length === 0);
+			}
+			return bench.measure("#run", () => bench.rows().length === 1000);
+		},
 	},
 	"replace all 1,000 rows": {
-		run: async () => {
+		run: async (warm) => {
 			await bench.step("#run", () => bench.rows().length === 1000);
+			for (let i = 0; i < warm; i++) {
+				const first = Number(bench.idAt(0));
+				await bench.step("#run", () => Number(bench.idAt(0)) === first + 1000);
+			}
 			const first = Number(bench.idAt(0));
 			return bench.measure("#run", () => Number(bench.idAt(0)) === first + 1000);
 		},
 	},
 	"partial update (every 10th of 1,000)": {
-		run: async () => {
+		run: async (warm) => {
 			await bench.step("#run", () => bench.rows().length === 1000);
-			return bench.measure("#update", () => bench.labelAt(990)?.endsWith(" !!!"));
+			for (let i = 0; i < Math.min(warm, 3); i++) {
+				const before = bench.labelAt(990);
+				await bench.step("#update", () => bench.labelAt(990) === before + " !!!");
+			}
+			const before = bench.labelAt(990);
+			return bench.measure("#update", () => bench.labelAt(990) === before + " !!!");
 		},
 	},
 	"select row": {
-		run: async () => {
+		run: async (warm) => {
 			await bench.step("#run", () => bench.rows().length === 1000);
+			for (let i = 0; i < warm; i++) {
+				const n = 5 + i;
+				await bench.step(`#tbody > tr:nth-child(${n}) a.lbl`, () => bench.rows()[n - 1].classList.contains("danger"));
+			}
 			return bench.measure("#tbody > tr:nth-child(2) a.lbl", () => bench.rows()[1].classList.contains("danger"));
 		},
 	},
 	"swap rows": {
-		run: async () => {
+		run: async (warm) => {
 			await bench.step("#run", () => bench.rows().length === 1000);
+			for (let i = 0; i < warm; i++) {
+				const b = bench.idAt(998);
+				await bench.step("#swaprows", () => bench.idAt(1) === b);
+			}
 			const b = bench.idAt(998);
 			return bench.measure("#swaprows", () => bench.idAt(1) === b);
 		},
 	},
 	"remove row": {
-		run: async () => {
+		run: async (warm) => {
 			await bench.step("#run", () => bench.rows().length === 1000);
+			for (let i = 0; i < warm; i++) {
+				const n = bench.rows().length;
+				await bench.step("#tbody > tr:nth-child(3) a.remove", () => bench.rows().length === n - 1);
+			}
+			const n = bench.rows().length;
 			const a = bench.idAt(1);
-			return bench.measure("#tbody > tr:nth-child(2) a.remove", () => bench.rows().length === 999 && bench.idAt(1) !== a);
+			return bench.measure("#tbody > tr:nth-child(2) a.remove", () => bench.rows().length === n - 1 && bench.idAt(1) !== a);
 		},
 	},
 	"create 10,000 rows": {
 		run: () => bench.measure("#runlots", () => bench.rows().length === 10000),
 	},
 	"append 1,000 rows to 1,000": {
-		run: async () => {
+		run: async (warm) => {
+			for (let i = 0; i < warm; i++) {
+				await bench.step("#run", () => bench.rows().length === 1000);
+				await bench.step("#add", () => bench.rows().length === 2000);
+				await bench.step("#clear", () => bench.rows().length === 0);
+			}
 			await bench.step("#run", () => bench.rows().length === 1000);
 			return bench.measure("#add", () => bench.rows().length === 2000);
 		},
 	},
 	"clear 1,000 rows": {
-		run: async () => {
+		run: async (warm) => {
+			for (let i = 0; i < warm; i++) {
+				await bench.step("#run", () => bench.rows().length === 1000);
+				await bench.step("#clear", () => bench.rows().length === 0);
+			}
 			await bench.step("#run", () => bench.rows().length === 1000);
 			return bench.measure("#clear", () => bench.rows().length === 0);
 		},
@@ -121,7 +162,7 @@ async function heap(page) {
 const staticServer = await startStatic(8091);
 const goServer = await startTemplrx(8090);
 const browser = await launchChrome();
-const results = { samples: SAMPLES, chrome: browser.version(), ops: {}, memory: {} };
+const results = { samples: SAMPLES, warmup: WARMUP, chrome: browser.version(), ops: {}, memory: {} };
 
 try {
 	for (const fw of frameworks.filter((f) => !only || only.includes(f))) {
@@ -134,7 +175,7 @@ try {
 				page.on("pageerror", (e) => console.error(`${fw}: ${e.message}`));
 				await page.goto(url(fw, "bench"));
 				await ready(page);
-				const r = await page.evaluate(op.run);
+				const r = await page.evaluate(op.run, WARMUP);
 				scripts.push(r.script);
 				totals.push(r.total);
 				await context.close();
@@ -154,7 +195,7 @@ try {
 			await page.goto(url(fw, "bench"));
 			await ready(page);
 			ready_.push(await heap(page));
-			await page.evaluate(() => bench.step("#run", () => bench.rows().length === 1000));
+			await page.evaluate(run1k);
 			loaded.push(await heap(page));
 			await context.close();
 		}
@@ -168,4 +209,5 @@ try {
 }
 
 mkdirSync(resolve(root, "results"), { recursive: true });
-writeFileSync(resolve(root, "results", only ? `client.${only.join("-")}.json` : "client.json"), JSON.stringify(results, null, "\t") + "\n");
+const out = process.env.OUT ?? (only ? `client.${only.join("-")}.json` : "client.json");
+writeFileSync(resolve(root, "results", out), JSON.stringify(results, null, "\t") + "\n");

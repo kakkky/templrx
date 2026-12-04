@@ -7,16 +7,22 @@ const load = (f) => JSON.parse(readFileSync(resolve(root, "results", f), "utf8")
 const f1 = (x) => x.toFixed(1);
 
 const client = load("client.json");
-for (const metric of ["total", "script"]) {
-	console.log(`\n#### ${metric} (median ms, ${client.samples} samples)\n`);
+const cold = load("client-cold.json");
+const tables = [
+	[client, "total", `total, ${client.warmup} warm-up runs`],
+	[client, "script", `script, ${client.warmup} warm-up runs`],
+	[cold, "total", "total, first interaction after load"],
+];
+for (const [data, metric, title] of tables) {
+	console.log(`\n#### ${title} (median ms, ${data.samples} samples)\n`);
 	console.log(`| operation | ${frameworks.join(" | ")} |`);
 	console.log(`| --- | ${frameworks.map(() => "---:").join(" | ")} |`);
-	for (const [op, byFw] of Object.entries(client.ops)) {
+	for (const [op, byFw] of Object.entries(data.ops)) {
 		console.log(`| ${op} | ${frameworks.map((fw) => f1(byFw[fw][metric].median)).join(" | ")} |`);
 	}
 	// Geometric mean of the ratio to vanilla, like js-framework-benchmark's summary row.
 	const gm = frameworks.map((fw) => {
-		const ratios = Object.values(client.ops).map((byFw) => byFw[fw][metric].median / byFw.vanilla[metric].median);
+		const ratios = Object.values(data.ops).map((byFw) => byFw[fw][metric].median / byFw.vanilla[metric].median);
 		return Math.exp(ratios.reduce((a, r) => a + Math.log(r), 0) / ratios.length).toFixed(2);
 	});
 	console.log(`| **geometric mean vs vanilla** | ${gm.map((g) => `**${g}**`).join(" | ")} |`);
@@ -29,8 +35,10 @@ for (const k of ["ready", "rows1k"]) {
 }
 
 const child = load("child.json");
-console.log(`\n#### templrx: toggle the state of 1 of 1,000 child components (median ms, ${child.samples} samples)\n`);
-console.log(`script ${f1(child.script.median)} ms, total ${f1(child.total.median)} ms`);
+console.log(`\n#### templrx: 1,000 child components (median ms, ${child.samples} samples)\n`);
+console.log(`| operation | script | total |`);
+console.log(`| --- | ---: | ---: |`);
+for (const [op, r] of Object.entries(child.ops)) console.log(`| ${op} | ${f1(r.script.median)} | ${f1(r.total.median)} |`);
 
 const size = load("size.json");
 console.log(`\n#### bundle size (KB)\n`);
