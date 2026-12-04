@@ -21,15 +21,16 @@ have no client-side component model to run the table on.
 ## Summary
 
 - **Client updates: templrx is on par with React.** Geometric mean of "total" vs vanilla, after
-  warm-up runs: templrx 2.61, React 2.93, Preact 2.54, Vue 1.44, Svelte 1.46, Solid 1.19. On the
-  first interaction after load it is 3.62 (React 3.53). The first run of this benchmark had 9.54.
-  - Values that change without changing the structure are patched in place: select row 2.8 ms
-    (React 3.0), partial update 6.7 ms (React 7.3).
-  - Structural changes replace only the changed range: swap rows 12.1 ms (React 25.2 in this run,
-    16.5 in the previous one; it varies), remove row 6.4 ms (React 4.2), append 22.3 ms (React 22.3).
-  - Creating rows is on par with the others; 10,000 rows (194.0 ms) is faster than React (324.3).
-  - The first interaction after a structural change pays for reading the last render once (about
-    3 ms for 1,000 rows): select row 8.9 ms on the first interaction, 2.8 ms after warm-up.
+  warm-up runs: templrx 2.34, React 2.69, Preact 2.49, Vue 1.38, Svelte 1.39, Solid 1.20. On the
+  first interaction after load it is 3.05 (React 3.47). The first run of this benchmark had 9.54.
+  - Values that change without changing the structure are patched in place: select row 3.0 ms
+    (React 3.3), partial update 5.8 ms (React 7.4).
+  - Structural changes replace only the changed range: remove row 3.9 ms (React 4.1), swap rows
+    9.3 ms (React 16.4), append 22.8 ms (React 20.4).
+  - Creating rows is on par with the others; 10,000 rows (192.1 ms) is faster than React (321.4).
+  - The first update after a structural change reads the last render up to where it changed
+    (about 3 ms for all of 1,000 rows): select row 4.9 ms on the first interaction (row 2), partial
+    update 12.1 ms (changes down to row 991).
   - A child component's own state change re-renders only that child (0.8 ms with 1,000 siblings).
 - **Hydration**: 4.3 ms of script on top of loading the same page without components, for a
   table of 1,000 rows the server rendered. When the browser's first render matches the server's
@@ -47,46 +48,46 @@ have no client-side component model to run the table on.
 
 | operation | vanilla | templrx | react | preact | vue | svelte | solid |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| create 1,000 rows | 14.1 | 18.2 | 17.7 | 20.2 | 16.3 | 16.0 | 15.9 |
-| replace all 1,000 rows | 13.7 | 21.3 | 25.2 | 24.9 | 21.8 | 15.7 | 16.1 |
-| partial update (every 10th of 1,000) | 4.7 | 6.7 | 7.3 | 8.1 | 5.3 | 5.1 | 6.3 |
-| select row | 0.2 | 2.8 | 3.0 | 4.4 | 0.6 | 0.9 | 0.3 |
-| swap rows | 1.4 | 12.1 | 25.2 | 5.3 | 1.9 | 2.0 | 1.6 |
-| remove row | 1.3 | 6.4 | 4.2 | 5.3 | 2.2 | 1.8 | 1.5 |
-| create 10,000 rows | 145.8 | 194.0 | 324.3 | 226.4 | 180.0 | 169.5 | 158.1 |
-| append 1,000 rows to 1,000 | 17.5 | 22.3 | 22.3 | 23.8 | 19.5 | 18.3 | 17.4 |
-| clear 1,000 rows | 2.0 | 3.8 | 3.6 | 2.7 | 2.7 | 3.9 | 2.3 |
-| **geometric mean vs vanilla** | **1.00** | **2.61** | **2.93** | **2.54** | **1.44** | **1.46** | **1.19** |
+| create 1,000 rows | 14.0 | 18.7 | 17.6 | 19.9 | 16.2 | 15.8 | 16.7 |
+| replace all 1,000 rows | 13.7 | 20.7 | 19.8 | 24.8 | 18.7 | 15.9 | 16.1 |
+| partial update (every 10th of 1,000) | 4.7 | 5.8 | 7.4 | 8.2 | 5.4 | 5.0 | 6.2 |
+| select row | 0.3 | 3.0 | 3.3 | 4.4 | 0.5 | 0.8 | 0.3 |
+| swap rows | 1.4 | 9.3 | 16.4 | 5.3 | 1.7 | 2.0 | 1.7 |
+| remove row | 1.3 | 3.9 | 4.1 | 5.3 | 2.0 | 1.8 | 1.5 |
+| create 10,000 rows | 145.1 | 192.1 | 321.4 | 227.0 | 195.8 | 165.6 | 160.7 |
+| append 1,000 rows to 1,000 | 17.5 | 22.8 | 20.4 | 22.8 | 22.0 | 18.3 | 17.5 |
+| clear 1,000 rows | 1.8 | 3.7 | 3.7 | 2.7 | 2.7 | 3.3 | 2.3 |
+| **geometric mean vs vanilla** | **1.00** | **2.34** | **2.69** | **2.49** | **1.38** | **1.39** | **1.20** |
 
 ### Client updates: script only, 5 warm-up runs (median ms, 10 samples)
 
 | operation | vanilla | templrx | react | preact | vue | svelte | solid |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| create 1,000 rows | 2.0 | 6.3 | 5.8 | 8.4 | 4.0 | 3.1 | 2.4 |
-| replace all 1,000 rows | 3.4 | 10.1 | 10.0 | 13.3 | 8.7 | 5.2 | 4.3 |
-| partial update (every 10th of 1,000) | 0.3 | 2.5 | 3.0 | 4.0 | 0.9 | 0.8 | 1.2 |
-| select row | 0.2 | 2.7 | 3.0 | 4.3 | 0.5 | 0.8 | 0.2 |
-| swap rows | 0.1 | 10.9 | 11.9 | 4.1 | 0.6 | 0.7 | 0.4 |
-| remove row | 0.2 | 5.4 | 3.0 | 4.2 | 1.0 | 0.6 | 0.3 |
-| create 10,000 rows | 21.1 | 64.1 | 194.8 | 93.4 | 49.8 | 39.3 | 29.2 |
-| append 1,000 rows to 1,000 | 1.9 | 9.3 | 7.5 | 10.5 | 3.8 | 3.2 | 2.6 |
-| clear 1,000 rows | 1.8 | 3.7 | 3.5 | 2.5 | 2.6 | 3.8 | 2.2 |
-| **geometric mean vs vanilla** | **1.00** | **7.60** | **8.05** | **7.91** | **2.66** | **2.44** | **1.61** |
+| create 1,000 rows | 1.9 | 6.5 | 5.9 | 8.2 | 3.9 | 3.2 | 2.5 |
+| replace all 1,000 rows | 3.3 | 9.7 | 8.7 | 13.4 | 6.1 | 5.2 | 4.3 |
+| partial update (every 10th of 1,000) | 0.3 | 2.2 | 3.2 | 4.0 | 1.0 | 0.8 | 1.2 |
+| select row | 0.1 | 3.0 | 3.2 | 4.3 | 0.5 | 0.8 | 0.3 |
+| swap rows | 0.1 | 8.3 | 8.1 | 4.1 | 0.6 | 0.7 | 0.4 |
+| remove row | 0.2 | 2.9 | 3.0 | 4.2 | 0.9 | 0.7 | 0.4 |
+| create 10,000 rows | 20.7 | 63.2 | 193.6 | 92.6 | 54.6 | 38.8 | 29.4 |
+| append 1,000 rows to 1,000 | 2.0 | 9.1 | 7.2 | 10.2 | 7.4 | 3.3 | 2.7 |
+| clear 1,000 rows | 1.8 | 3.6 | 3.5 | 2.6 | 2.7 | 3.2 | 2.2 |
+| **geometric mean vs vanilla** | **1.00** | **7.48** | **8.45** | **8.71** | **3.08** | **2.68** | **1.94** |
 
 ### Client updates: total, first interaction after load (median ms, 10 samples)
 
 | operation | vanilla | templrx | react | preact | vue | svelte | solid |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| create 1,000 rows | 14.2 | 22.0 | 24.7 | 23.8 | 19.4 | 18.5 | 16.3 |
-| replace all 1,000 rows | 15.9 | 24.1 | 24.9 | 28.6 | 20.3 | 19.4 | 17.5 |
-| partial update (every 10th of 1,000) | 4.1 | 12.5 | 8.6 | 9.2 | 5.2 | 4.9 | 5.9 |
-| select row | 0.2 | 8.9 | 5.0 | 5.3 | 1.0 | 1.4 | 0.5 |
-| swap rows | 1.4 | 13.5 | 19.4 | 6.9 | 2.3 | 1.9 | 1.8 |
-| remove row | 1.3 | 9.1 | 6.5 | 6.8 | 4.2 | 2.2 | 1.7 |
-| create 10,000 rows | 146.0 | 196.4 | 324.5 | 232.0 | 182.1 | 170.8 | 160.7 |
-| append 1,000 rows to 1,000 | 17.5 | 30.5 | 25.8 | 29.8 | 21.6 | 20.4 | 19.1 |
-| clear 1,000 rows | 1.9 | 4.2 | 5.1 | 3.3 | 3.8 | 3.6 | 2.7 |
-| **geometric mean vs vanilla** | **1.00** | **3.62** | **3.53** | **3.03** | **1.78** | **1.62** | **1.31** |
+| create 1,000 rows | 15.4 | 22.8 | 25.1 | 26.8 | 19.4 | 18.2 | 16.8 |
+| replace all 1,000 rows | 16.0 | 24.3 | 25.7 | 29.4 | 20.9 | 20.3 | 18.8 |
+| partial update (every 10th of 1,000) | 4.2 | 12.1 | 8.8 | 9.5 | 5.5 | 5.0 | 6.0 |
+| select row | 0.3 | 4.9 | 4.9 | 5.6 | 1.0 | 1.4 | 0.4 |
+| swap rows | 1.3 | 13.0 | 19.6 | 7.4 | 2.4 | 2.0 | 1.8 |
+| remove row | 1.3 | 5.3 | 6.6 | 6.8 | 4.5 | 2.1 | 2.0 |
+| create 10,000 rows | 150.6 | 196.8 | 335.3 | 243.8 | 188.6 | 174.4 | 173.1 |
+| append 1,000 rows to 1,000 | 18.2 | 29.9 | 29.6 | 30.7 | 21.3 | 20.9 | 21.1 |
+| clear 1,000 rows | 1.8 | 4.4 | 5.4 | 3.5 | 3.9 | 3.7 | 2.8 |
+| **geometric mean vs vanilla** | **1.00** | **3.05** | **3.47** | **3.03** | **1.76** | **1.57** | **1.30** |
 
 ### Memory (JS heap after GC, MB)
 
@@ -142,29 +143,34 @@ The first run of this benchmark showed where templrx lost time. These changes fo
 are templrx "total", first interaction after load (the only mode measured from the start), median
 of 10:
 
-| | first run | round 1 | round 2 | round 3 |
-| --- | ---: | ---: | ---: | ---: |
-| replace all 1,000 rows | 325.8 ms | 22.9 ms | 22.8 ms | 24.1 ms |
-| select row | 36.5 ms | 20.1 ms | 7.8 ms | 8.9 ms |
-| partial update | 40.6 ms | 24.0 ms | 10.7 ms | 12.5 ms |
-| swap rows | 53.3 ms | 35.8 ms | 23.1 ms | 13.5 ms |
-| remove row | 38.8 ms | 21.8 ms | 8.6 ms | 9.1 ms |
-| append 1,000 rows | 59.2 ms | 43.8 ms | 31.3 ms | 30.5 ms |
-| create 10,000 rows | 216.6 ms | 216.6 ms | 214.2 ms | 196.4 ms |
-| toggle 1 of 1,000 child components | – | 0.7 ms | 0.8 ms | 0.8 ms |
-| update the parent of 1,000 child components | – | 8.8 ms | 5.9 ms | 6.0 ms |
-| **geometric mean vs vanilla** | **9.54** | **5.39** | **3.59** | **3.62** |
-| after warm-up runs (geometric mean) | – | – | 2.83 | 2.61 |
-| hydration, script over plain templ | – | – | 16.6 ms² | 4.3 ms |
-| SSR, 1,000 rows | 977 µs, 243,826 B¹ | 371 µs, 199,826 B | 366 µs, 199,826 B | 468 µs, 219,826 B |
-| bundle, Counter (brotli) | 25.8 KB | 26.2 KB | 28.7 KB | 29.7 KB |
+| | first run | round 1 | round 2 | round 3 | round 4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| replace all 1,000 rows | 325.8 ms | 22.9 ms | 22.8 ms | 24.1 ms | 24.3 ms |
+| select row | 36.5 ms | 20.1 ms | 7.8 ms | 8.9 ms | 4.9 ms |
+| partial update | 40.6 ms | 24.0 ms | 10.7 ms | 12.5 ms | 12.1 ms |
+| swap rows | 53.3 ms | 35.8 ms | 23.1 ms | 13.5 ms | 13.0 ms |
+| remove row | 38.8 ms | 21.8 ms | 8.6 ms | 9.1 ms | 5.3 ms |
+| append 1,000 rows | 59.2 ms | 43.8 ms | 31.3 ms | 30.5 ms | 29.9 ms |
+| create 10,000 rows | 216.6 ms | 216.6 ms | 214.2 ms | 196.4 ms | 196.8 ms |
+| toggle 1 of 1,000 child components | – | 0.7 ms | 0.8 ms | 0.8 ms | 0.8 ms³ |
+| update the parent of 1,000 child components | – | 8.8 ms | 5.9 ms | 6.0 ms | 6.0 ms³ |
+| **geometric mean vs vanilla** | **9.54** | **5.39** | **3.59** | **3.62** | **3.05** |
+| after warm-up runs (geometric mean) | – | – | 2.83 | 2.61 | 2.34 |
+| hydration, script over plain templ | – | – | 16.6 ms² | 4.3 ms | 4.3 ms³ |
+| SSR, 1,000 rows | 977 µs, 243,826 B¹ | 371 µs, 199,826 B | 366 µs, 199,826 B | 468 µs, 219,826 B | (same) |
+| bundle, Counter (brotli) | 25.8 KB | 26.2 KB | 28.7 KB | 29.7 KB | (same) |
 
 ¹ With the same markup as the other renderers (the very first run of this benchmark rendered an
   extra `class` attribute in the templrx SSR table).
 ² Measured at the start of round 3, before its changes.
+³ Not measured again in round 4, which only changed how far the last render is read.
 
 Round 3 traded some of the first interaction for the warm case and structural changes: reading
 the last render costs a few ms once, and every later update of the same structure is cheaper.
+
+Round 4 (`dfba830`): the last render is read only as far as an update needs (up to the last
+changed value, or up to the end of the changed range), instead of all of it. Its cost now depends
+on where the change is.
 
 Round 1:
 
@@ -210,8 +216,11 @@ Round 3:
 - **Per-value updates** (select row 0.3 ms in Solid): templrx runs the whole render function of
   the component and compares its output. Getting there would need the compiler to emit DOM
   updates per value instead of HTML.
-- **Reading the last render after a structural change** (about 3 ms for 1,000 rows): it maps the
-  HTML to DOM nodes and is done in JavaScript, once per structure.
+- **Rendering the whole component to a string** on every state change, and comparing it with the
+  last render. This is now most of an update; keeping state in small components (see the
+  `components` topic of `templrx docs`) is the way to keep it small.
+- **Reading the last render after a structural change**: up to where the change is, about 3 ms for
+  all of 1,000 rows, once per structure.
 - **Bundle:** Turbo is most of it and is needed for navigation, forms and server updates.
 
 ## Method

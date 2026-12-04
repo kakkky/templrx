@@ -1,0 +1,59 @@
+package view
+
+import (
+	"strconv"
+
+	"github.com/kakkky/templrx"
+)
+
+type Row struct {
+	ID    int    `json:"id"`
+	Label string `json:"label"`
+}
+
+// Rows is the server-owned list. Its keys give the elements the ids r-1, r-2, …,
+// the same ids the Svelte apps render.
+var Rows = templrx.NewSlot[int]("r")
+
+templ Page(rows []Row) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>templrx roundtrip</title>
+			@templrx.Head("/dist/templrx.gen.js")
+		</head>
+		<body>
+			<div id="main">
+				<form method="post" action="/templrx/rows">
+					<button id="add" type="submit">Add row</button>
+				</form>
+				<form method="post" action="/templrx/rows/1">
+					<button id="update" type="submit">Update row 1</button>
+				</form>
+				@Board(len(rows)) {
+					for _, r := range rows {
+						@RowItem(r)
+					}
+				}
+			</div>
+		</body>
+	</html>
+}
+
+// Board is the browser component around the list: the count comes from the
+// server as props, the compact toggle is browser state.
+templ Board(count int) {
+	{{ compact := templrx.State(false) }}
+	<p id="count">{ strconv.Itoa(count) } rows</p>
+	<button id="compact" type="button" { templrx.OnClick(func() { compact = !compact })... }>Compact</button>
+	<ul id="list" class={ templ.KV("compact", compact) }>
+		@templrx.Slot(Rows) {
+			{ children... }
+		}
+	</ul>
+}
+
+templ RowItem(r Row) {
+	<li { templrx.SlotKey(Rows, r.ID)... }><span class="id">{ strconv.Itoa(r.ID) }</span> <span class="lbl">{ r.Label }</span></li>
+}

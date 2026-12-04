@@ -1,5 +1,5 @@
 // Builds every JS framework app with Vite (production, minified) into dist/<fw>/<page>,
-// and the templrx apps with `templrx generate --minify`.
+// the templrx apps with `templrx generate --minify`, and the apps of the round-trip benchmark.
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { build } from "vite";
@@ -33,7 +33,20 @@ for (const [fw, makePlugins] of Object.entries(plugins)) {
 	}
 }
 
-for (const app of ["templrx", "templrx-counter"]) {
+await build({
+	root: resolve(root, "apps", "svelte", "spa"),
+	base: "./",
+	logLevel: "warn",
+	plugins: plugins.svelte(),
+	build: { outDir: resolve(root, "dist", "svelte", "spa"), emptyOutDir: true, modulePreload: { polyfill: false } },
+});
+console.log("built svelte/spa");
+
+// SvelteKit reads svelte.config.js from the working directory.
+execFileSync("npx", ["vite", "build"], { cwd: resolve(root, "apps", "sveltekit"), stdio: "inherit" });
+console.log("built sveltekit");
+
+for (const app of ["templrx", "templrx-counter", "templrx-roundtrip"]) {
 	const dir = resolve(root, "apps", app);
 	execFileSync("go", ["tool", "templ", "generate"], { cwd: dir, stdio: "inherit" });
 	execFileSync("go", ["tool", "templrx", "generate", "--minify", "-o", "dist"], { cwd: dir, stdio: "inherit" });
