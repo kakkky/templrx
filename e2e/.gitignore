@@ -1,0 +1,4 @@
+node_modules/
+app/dist/
+app/bin/
+app/tsconfig.json

@@ -1,0 +1,84 @@
+package view
+
+import (
+	"slices"
+	"strconv"
+
+	"github.com/kakkky/templrx"
+	"github.com/kakkky/templrx/webapi"
+)
+
+// Patches renders values in markup shapes that patching has to read right.
+templ Patches() {
+	{{ n := templrx.State(0) }}
+	{{ draft := templrx.State("") }}
+	<div id="patches">
+		<button id="inc" type="button" { templrx.OnClick(func() { n++ })... }>inc</button>
+		<p id="run">Clicked { strconv.Itoa(n) } times</p>
+		<p id="cls" class={ "base", templ.KV("odd", n%2 == 1) } data-n={ strconv.Itoa(n) }>class</p>
+		<p id="ent">a &amp; { "<b>" + strconv.Itoa(n) + "</b>" } &copy;</p>
+		<ul id="ws">
+			<!-- comment -->
+			<li>first</li>
+			<li>{ strconv.Itoa(n * 2) }</li>
+		</ul>
+		<div id="void"><br/><img alt={ strconv.Itoa(n) }/><span>{ strconv.Itoa(n) }</span></div>
+		<table id="tbl"><tbody><tr><td>{ strconv.Itoa(n) }</td></tr></tbody></table>
+		<style>#patches .odd { font-weight: bold; }</style>
+		<p id="after-style">{ strconv.Itoa(n) }</p>
+		<input
+			id="draft"
+			value={ draft }
+			{ templrx.OnInput(func(e webapi.InputEvent) { draft = e.Target().(webapi.HTMLInputElement).Value() })... }
+		/>
+		<p id="echo">{ draft }</p>
+		if n >= 4 {
+			<p id="cond">four or more</p>
+		}
+		<button id="noop" type="button" { templrx.OnClick(func() {})... }>noop</button>
+	</div>
+}
+
+// Implicit has markup the parser fixes up (a <tr> without <tbody>), which
+// patching cannot map and leaves to morphing.
+templ Implicit() {
+	{{ n := templrx.State(0) }}
+	<button id="inc-implicit" type="button" { templrx.OnClick(func() { n++ })... }>inc</button>
+	<table id="implicit"><tr><td>{ strconv.Itoa(n) }</td></tr></table>
+}
+
+// Rows has a list whose structure changes: rows are removed, appended,
+// reordered, and edited.
+templ Rows() {
+	{{ rows := templrx.State([]Row{{1, "one"}, {2, "two"}, {3, "three"}, {4, "four"}, {5, "five"}}) }}
+	{{ next := templrx.State(6) }}
+	<div id="rows">
+		<button id="append" type="button" { templrx.OnClick(func() { rows = append(slices.Clone(rows), Row{next, "row " + strconv.Itoa(next)}); next++ })... }>append</button>
+		<button id="prepend" type="button" { templrx.OnClick(func() { rows = append([]Row{{next, "row " + strconv.Itoa(next)}}, rows...); next++ })... }>prepend</button>
+		<button id="reverse" type="button" { templrx.OnClick(func() { r := slices.Clone(rows); slices.Reverse(r); rows = r })... }>reverse</button>
+		<button id="clear" type="button" { templrx.OnClick(func() { rows = nil })... }>clear</button>
+		<ul id="list">
+			for i, r := range rows {
+				<li id={ "row" + strconv.Itoa(r.ID) }>
+					<span class="label">{ r.Label }</span>
+					<button class="edit" type="button" { templrx.OnClick(func() { next := slices.Clone(rows); next[i] = Row{r.ID, r.Label + "!"}; rows = next })... }>edit</button>
+					<button class="remove" type="button" { templrx.OnClick(func() { rows = slices.Delete(slices.Clone(rows), i, i+1) })... }>remove</button>
+				</li>
+			}
+		</ul>
+		<p id="count">{ strconv.Itoa(len(rows)) } rows</p>
+	</div>
+}
+
+type Row struct {
+	ID    int
+	Label string
+}
+
+templ PatchingPage() {
+	@Page("patching") {
+		@Patches()
+		@Implicit()
+		@Rows()
+	}
+}

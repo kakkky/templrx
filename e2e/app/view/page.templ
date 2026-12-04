@@ -1,0 +1,17 @@
+package view
+
+import "github.com/kakkky/templrx"
+
+templ Page(title string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<title>{ title }</title>
+			@templrx.Head("/dist/templrx.gen.js")
+		</head>
+		<body>
+			{ children... }
+		</body>
+	</html>
+}

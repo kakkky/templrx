@@ -299,6 +299,20 @@ cd examples/todo-app
 make run
 ```
 
+## Tests
+
+`go test ./...` covers the Go side. The browser runtime is tested end to end in
+[`e2e`](./e2e): a small app with components for nesting, keys, and patching, and the example app,
+driven in headless Chrome (Go, Node 22+, and Google Chrome; `CHROME` overrides the binary).
+
+```sh
+cd e2e
+npm install
+npm test
+```
+
+[`benchmark`](./benchmark) compares templrx with other frameworks.
+
 ## Status and roadmap
 
 This is a PoC. See [docs/brainstorm.md](./docs/brainstorm.md) for the design direction,

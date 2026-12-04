@@ -1,0 +1,90 @@
+package view
+
+// Components for nesting, keys, and skipping unchanged children.
+
+import (
+	"slices"
+	"strconv"
+
+	"github.com/kakkky/templrx"
+)
+
+templ Nest() {
+	{{ total := templrx.State(0) }}
+	{{ show2 := templrx.State(true) }}
+	<div id="nest">
+		<p id="total">{ strconv.Itoa(total) }</p>
+		<button id="toggle2" { templrx.OnClick(func() { show2 = !show2 })... }>toggle 2</button>
+		for i := 1; i <= 3; i++ {
+			if i != 2 || show2 {
+				@NestChild(i, func() { total++ })
+			}
+		}
+	</div>
+}
+
+templ NestChild(i int, onInc func()) {
+	{{ count := templrx.State(0) }}
+	<div id={ "c" + strconv.Itoa(i) } class="child">
+		<span class="count">{ strconv.Itoa(count) }</span>
+		<button class="own" { templrx.OnClick(func() { count++ })... }>own</button>
+		<button class="both" { templrx.OnClick(func() { count++; onInc() })... }>both</button>
+		@NestGrand()
+	</div>
+}
+
+templ NestGrand() {
+	{{ on := templrx.State(false) }}
+	<button class={ "grand", templ.KV("on", on) } { templrx.OnClick(func() { on = !on })... }>grand</button>
+}
+
+
+templ KeyList() {
+	{{ order := templrx.State([]int{1, 2, 3}) }}
+	{{ bump := templrx.State(0) }}
+	<div id="keylist">
+		<p id="bump">{ strconv.Itoa(bump) }</p>
+		<button id="bumpbtn" { templrx.OnClick(func() { bump++ })... }>bump</button>
+		<button id="reverse" { templrx.OnClick(func() { order = []int{order[2], order[1], order[0]} })... }>reverse</button>
+		<button id="drop1" { templrx.OnClick(func() { order = slices.DeleteFunc(slices.Clone(order), func(x int) bool { return x == 1 }) })... }>drop 1</button>
+		for _, k := range order {
+			@templrx.Keyed(k, KeyChild(k, bump))
+		}
+	</div>
+}
+
+templ KeyChild(k int, bump int) {
+	{{ count := templrx.State(0) }}
+	<div id={ "k" + strconv.Itoa(k) } class="kchild">
+		<span class="count">{ strconv.Itoa(count) }</span>
+		<span class="bump">{ strconv.Itoa(bump) }</span>
+		<button class="inc" { templrx.OnClick(func() { count++ })... }>inc</button>
+	</div>
+}
+
+templ MemoList() {
+	{{ bump := templrx.State(0) }}
+	<div id="memolist">
+		<p id="mbump">{ strconv.Itoa(bump) }</p>
+		<button id="mbumpbtn" { templrx.OnClick(func() { bump++ })... }>bump</button>
+		for i := 1; i <= 3; i++ {
+			@MemoChild(i)
+		}
+	</div>
+}
+
+templ MemoChild(i int) {
+	{{ count := templrx.State(0) }}
+	<div id={ "m" + strconv.Itoa(i) } class="mchild">
+		<span class="count">{ strconv.Itoa(count) }</span>
+		<button class="inc" { templrx.OnClick(func() { count++ })... }>inc</button>
+	</div>
+}
+
+templ NestingPage() {
+	@Page("nesting") {
+		@Nest()
+		@KeyList()
+		@MemoList()
+	}
+}
