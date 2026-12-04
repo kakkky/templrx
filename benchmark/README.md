@@ -286,6 +286,11 @@ Round 3:
 - **Reading the last render after a structural change**: up to where the change is, about 3 ms for
   all of 1,000 rows, once per structure.
 - **Bundle:** Turbo is most of it and is needed for navigation, forms and server updates.
+- **Applying a server update** takes 10–30 ms more than the SPA's update from JSON (without
+  network throttling). Not profiled; likely mostly Turbo, which waits for the next animation frame
+  before it applies a stream (`StreamElement.render` in `internal/generator/bundler/vendor/turbo.js`).
+  Kept on purpose, to stay on Turbo and the Hotwire ecosystem: on a real network the round trip
+  is much larger.
 
 ## Method
 
