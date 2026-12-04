@@ -1,0 +1,28 @@
+package ok
+
+import (
+	"strconv"
+
+	"github.com/kakkky/templrx"
+)
+
+type Item struct {
+	Name  string
+	Count int
+}
+
+templ Counter(start int, items []Item, tags map[string]bool) {
+	{{ count := templrx.State(start) }}
+	<button { templrx.OnClick(func() { count = double(count) })... }>{ strconv.Itoa(count) }</button>
+	for _, it := range items {
+		@Label(it)
+	}
+}
+
+templ Label(it Item) {
+	<span>{ it.Name }</span>
+}
+
+func double(n int) int {
+	return n * 2
+}

@@ -1,0 +1,10 @@
+package bad
+
+import "github.com/kakkky/templrx"
+
+templ Conditional(on bool) {
+	if on {
+		{{ x := templrx.State(1) }}
+		<b { templrx.OnClick(func() { x++ })... }>hi</b>
+	}
+}
