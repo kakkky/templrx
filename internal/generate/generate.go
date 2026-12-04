@@ -84,6 +84,15 @@ func Run(opts Options) (*Result, error) {
 	}
 	res.Components = len(compiled.Components)
 	res.Externals = len(compiled.Externals)
+	for _, ext := range compiled.Externals {
+		created, err := scaffoldExternal(root, ext)
+		if err != nil {
+			return nil, err
+		}
+		if created != "" {
+			logf("created %s", created)
+		}
+	}
 
 	js, err := bundle.Build(bundle.Options{ModuleRoot: root, ComponentsJS: compiled.JS, Minify: opts.Minify})
 	if err != nil {
@@ -204,6 +213,31 @@ func writeIfChanged(path string, data []byte) error {
 		return nil
 	}
 	return os.WriteFile(path, data, 0o644)
+}
+
+// scaffoldExternal writes a starting point for the TypeScript of ext when the
+// file does not exist yet, so that declaring an External in templ is the
+// first step. It returns the path of the created file, or "".
+func scaffoldExternal(root string, ext compiler.External) (string, error) {
+	path := filepath.Join(root, filepath.FromSlash(ext.Src))
+	if _, err := os.Stat(path); err == nil {
+		return "", nil
+	}
+	if filepath.Ext(path) != ".ts" {
+		return "", fmt.Errorf("%s: External source does not exist", path)
+	}
+	name := ext.Name[strings.LastIndex(ext.Name, ".")+1:]
+	src := fmt.Sprintf(`import { defineExternal } from "templrx";
+import type { %[1]s } from "templrx:types";
+
+export default defineExternal<%[1]s>((host, props, { onUpdate, onUnmount }) => {
+	// TODO: implement %[1]s. Render into host (or attach behavior to its children).
+});
+`, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return "", err
+	}
+	return path, os.WriteFile(path, []byte(src), 0o644)
 }
 
 func ensureTSConfig(root, out string, logf func(string, ...any)) error {

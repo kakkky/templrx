@@ -215,6 +215,8 @@ export default defineExternal<Sortable>((host, props, { onUpdate, onUnmount }) =
 });
 ```
 
+- Write the templ declaration first: when the `.ts` file does not exist yet, `templrx generate`
+  creates a starting point that already imports the generated props type.
 - Externals are called like any component. Go closures are passed as JS functions.
 - Without children, the contents of the box belong to TS and are never morphed. With children,
   Go renders them and TS only attaches behavior.
@@ -237,6 +239,7 @@ templrx dev [-o dir] package                watch .templ/.go/.ts, regenerate, re
 | `templrx.gen.js` | one ES module: compiled components, the runtime, Turbo, and External TS |
 | `templrx.gen.d.ts` | types for `"templrx"` and `"templrx:types"` |
 | `tsconfig.json` | created once at the module root if missing |
+| External `.ts` | a starting point, created only if the file declared by `templrx.External` is missing |
 
 ## How it works
 
