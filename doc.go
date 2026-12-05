@@ -35,4 +35,15 @@
 // its own from the props the server wrote. The props are sent from the server,
 // so they are limited to values that can be JSON. A templrx component placed
 // in a Slot is a root even when it is inside another templrx component.
+//
+// # Event handlers
+//
+// Event handlers (OnClick, OnInput, ... one per DOM event) are spread into the
+// attributes of an element:
+//
+//	<button { templrx.OnClick(func() { open = !open })... }>Toggle</button>
+//
+// Each accepts either a function without arguments or one that takes the
+// typed event from package webapi. After the handler runs, the templrx
+// component re-renders on the client side.
 package templrx
