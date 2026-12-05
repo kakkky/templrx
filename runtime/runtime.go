@@ -13,11 +13,9 @@ import (
 	"strings"
 
 	"github.com/a-h/templ"
-)
 
-// childComponentCtxKey is the context key that a root Component sets while
-// rendering its contents. A Component that finds it knows it is a child.
-type childComponentCtxKey struct{}
+	"github.com/kakkky/templrx/internal/ctree"
+)
 
 // Component wraps the output of c in a <templrx-component> element. In the
 // browser, templrx.gen.js finds the element and runs it as the component
@@ -38,7 +36,8 @@ type component struct {
 }
 
 func (b *component) Render(ctx context.Context, w io.Writer) error {
-	if ctx.Value(childComponentCtxKey{}) != nil {
+	inner := b.inner
+	if ctree.IsChildComponent(ctx) {
 		// Child: the props come from the parent, so only the name.
 		if _, err := io.WriteString(w, `<templrx-component data-name="`+html.EscapeString(b.name)+`">`); err != nil {
 			return err
@@ -52,10 +51,10 @@ func (b *component) Render(ctx context.Context, w io.Writer) error {
 		if _, err := io.WriteString(w, `<templrx-component data-name="`+html.EscapeString(b.name)+`" data-props='`+encoded+`'>`); err != nil {
 			return err
 		}
-		// Tell the child components inside the root, through ctx, that they are children.
-		ctx = context.WithValue(ctx, childComponentCtxKey{}, true)
+		// templrx components inside the root are its children.
+		inner = ctree.ToChildComponent(b.inner)
 	}
-	if err := b.inner.Render(ctx, w); err != nil {
+	if err := inner.Render(ctx, w); err != nil {
 		return err
 	}
 	_, err := io.WriteString(w, `</templrx-component>`)
