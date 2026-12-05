@@ -8,7 +8,7 @@ import (
 	"github.com/a-h/templ"
 	"github.com/kakkky/hotwire-go/turbo"
 
-	"github.com/kakkky/templrx/internal/ctree"
+	"github.com/kakkky/templrx/internal/component"
 )
 
 // Head loads the templrx bundle. Put it inside <head> of your layout:
@@ -165,7 +165,7 @@ func (s Slot[K]) Render(ctx context.Context, w io.Writer) error {
 	if _, err := io.WriteString(w, `<templrx-slot id="`+templ.EscapeString(s.id)+`">`); err != nil {
 		return err
 	}
-	if err := ctree.ToRootComponent(templ.GetChildren(ctx)).Render(templ.ClearChildren(ctx), w); err != nil {
+	if err := component.ToRoot(templ.GetChildren(ctx)).Render(templ.ClearChildren(ctx), w); err != nil {
 		return err
 	}
 	_, err := io.WriteString(w, `</templrx-slot>`)
