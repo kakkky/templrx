@@ -1,0 +1,28 @@
+package testcomponents
+
+import (
+	"github.com/kakkky/templrx"
+	"github.com/kakkky/templrx/runtime"
+)
+
+var list = templrx.NewSlot[int]("list")
+
+// ListWithSlot lists an <li> per key in list, each with its id from list.Key(k).
+templ ListWithSlot(keys []int) {
+	// Slot
+	@list {
+		for _, k := range keys {
+			<li { list.Key(k)... }></li>
+		}
+	}
+}
+
+// NestedWithSlot places list in the templrx component test.Outer, and the
+// templrx component test.Inner in list.
+templ NestedWithSlot() {
+	// Root
+	@runtime.Component("test.Outer", []any{1}, list) {
+		{{ /* Root: it is in a Slot */ }}
+		@runtime.Component("test.Inner", []any{2}, templ.Raw("x"))
+	}
+}
