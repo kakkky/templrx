@@ -10,6 +10,11 @@ import (
 
 // State declares a piece of component state and returns its initial value.
 //
+// A templ component that calls State becomes a templrx component and is
+// treated as a component that runs on the client side. `templrx generate`
+// compiles the Go code in the component to JavaScript, and the component is
+// hydrated and runs in the browser.
+//
 // Assigning to the returned variable re-renders the component in the browser:
 //
 //	{{ count := templrx.State(0) }}
@@ -26,6 +31,11 @@ func State[T any](initial T) T {
 // survives navigation, reloads, and closing the tab. Without a stored value, it
 // starts from initial.
 //
+// A templ component that calls PersistedState becomes a templrx component and
+// is treated as a component that runs on the client side. `templrx generate`
+// compiles the Go code in the component to JavaScript, and the component is
+// hydrated and runs in the browser.
+//
 // Assigning to the returned variable re-renders the component in the browser:
 //
 //	{{ theme := templrx.PersistedState("theme", "light") }}
@@ -33,6 +43,8 @@ func State[T any](initial T) T {
 //
 // PersistedState must be called at the top level of a component body (not
 // inside if, for, or a closure).
+//
+// key must not overlap with the key of another PersistedState.
 //
 // The value is stored in localStorage as JSON, so it must survive a JSON round
 // trip: no functions, channels, or interfaces, and map keys must be strings or
