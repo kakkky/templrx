@@ -95,6 +95,31 @@ func TestComponent_Render(t *testing.T) {
 	}
 }
 
+func TestComponent_Element(t *testing.T) {
+	tests := []struct {
+		name      string
+		component *component.Component
+		want      string
+	}{
+		{
+			name:      "writes the name and props without the content",
+			component: component.New("test.Component", []any{1}, templ.Raw("x")),
+			want:      `<templrx-component data-name="test.Component" data-props='[1]'></templrx-component>`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var b strings.Builder
+			if err := tt.component.Element().Render(t.Context(), &b); err != nil {
+				t.Fatal(err)
+			}
+			if got := b.String(); got != tt.want {
+				t.Errorf("got  %s\nwant %s", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestToRoot(t *testing.T) {
 	tests := []struct {
 		name      string

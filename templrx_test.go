@@ -2,6 +2,8 @@ package templrx_test
 
 import (
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -131,6 +133,138 @@ func TestKeyed(t *testing.T) {
 			}
 			if got := b.String(); got != tt.want {
 				t.Errorf("got  %s\nwant %s", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRespond(t *testing.T) {
+	list := templrx.NewSlot[int]("list")
+	tests := []struct {
+		name         string
+		headers      map[string]string
+		actions      []templrx.Action
+		wantCode     int
+		wantLocation string
+		wantBody     string
+		wantErr      string
+	}{
+		{
+			name:     "Append adds to the end of the slot",
+			headers:  map[string]string{"Accept": "text/vnd.turbo-stream.html, text/html"},
+			actions:  []templrx.Action{templrx.Append(list, templ.Raw("<li>new</li>"))},
+			wantCode: http.StatusOK,
+			wantBody: `<turbo-stream action="append" target="list"><template><li>new</li></template></turbo-stream>`,
+		},
+		{
+			name:     "Prepend adds to the beginning of the slot",
+			headers:  map[string]string{"Accept": "text/vnd.turbo-stream.html, text/html"},
+			actions:  []templrx.Action{templrx.Prepend(list, templ.Raw("<li>new</li>"))},
+			wantCode: http.StatusOK,
+			wantBody: `<turbo-stream action="prepend" target="list"><template><li>new</li></template></turbo-stream>`,
+		},
+		{
+			name:     "Replace targets the element by key",
+			headers:  map[string]string{"Accept": "text/vnd.turbo-stream.html, text/html"},
+			actions:  []templrx.Action{templrx.Replace(list, 3, templ.Raw("<li>3</li>"))},
+			wantCode: http.StatusOK,
+			wantBody: `<turbo-stream action="replace" target="list-3"><template><li>3</li></template></turbo-stream>`,
+		},
+		{
+			name:     "Remove targets the element by key",
+			headers:  map[string]string{"Accept": "text/vnd.turbo-stream.html, text/html"},
+			actions:  []templrx.Action{templrx.Remove(list, 3)},
+			wantCode: http.StatusOK,
+			wantBody: `<turbo-stream action="remove" target="list-3"><template></template></turbo-stream>`,
+		},
+		{
+			name:     "templrx component added to a slot is a root",
+			headers:  map[string]string{"Accept": "text/vnd.turbo-stream.html, text/html"},
+			actions:  []templrx.Action{templrx.Append(list, runtime.Component("test.Item", []any{1}, templ.Raw("x")))},
+			wantCode: http.StatusOK,
+			wantBody: `<turbo-stream action="append" target="list"><template><templrx-component data-name="test.Item" data-props='[1]'>x</templrx-component></template></turbo-stream>`,
+		},
+		{
+			name:     "Rerender sends only the name and props to the roots",
+			headers:  map[string]string{"Accept": "text/vnd.turbo-stream.html, text/html"},
+			actions:  []templrx.Action{templrx.Rerender(runtime.Component("test.Board", []any{2}, testcomponents.ListWithSlot([]int{1})))},
+			wantCode: http.StatusOK,
+			wantBody: `<turbo-stream action="rerender" targets="templrx-component[data-name=&#34;test.Board&#34;][data-props]"><template>` +
+				`<templrx-component data-name="test.Board" data-props='[2]'></templrx-component>` +
+				`</template></turbo-stream>`,
+		},
+		{
+			name:    "actions are written in order",
+			headers: map[string]string{"Accept": "text/vnd.turbo-stream.html, text/html"},
+			actions: []templrx.Action{
+				templrx.Remove(list, 1),
+				templrx.Append(list, templ.Raw("<li>2</li>")),
+			},
+			wantCode: http.StatusOK,
+			wantBody: `<turbo-stream action="remove" target="list-1"><template></template></turbo-stream>` +
+				`<turbo-stream action="append" target="list"><template><li>2</li></template></turbo-stream>`,
+		},
+		{
+			name:    "Rerender of a component that is not a templrx component is an error and writes nothing",
+			headers: map[string]string{"Accept": "text/vnd.turbo-stream.html, text/html"},
+			actions: []templrx.Action{templrx.Remove(list, 1), templrx.Rerender(templ.Raw("<b>plain</b>"))},
+			wantErr: "Rerender needs a templrx component",
+		},
+		{
+			name:         "request not from templrx.gen.js is redirected to the path and query of the referer",
+			headers:      map[string]string{"Accept": "text/html", "Referer": "http://example.com/page?tab=1"},
+			actions:      []templrx.Action{templrx.Remove(list, 1)},
+			wantCode:     http.StatusSeeOther,
+			wantLocation: "/page?tab=1",
+		},
+		{
+			name:         "referer whose path starts with // is not followed",
+			headers:      map[string]string{"Accept": "text/html", "Referer": "http://example.com//evil.example/page"},
+			actions:      []templrx.Action{templrx.Remove(list, 1)},
+			wantCode:     http.StatusSeeOther,
+			wantLocation: "/",
+		},
+		{
+			name:         "request without a referer is redirected to /",
+			headers:      map[string]string{"Accept": "text/html"},
+			actions:      []templrx.Action{templrx.Remove(list, 1)},
+			wantCode:     http.StatusSeeOther,
+			wantLocation: "/",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/page", nil)
+			for k, v := range tt.headers {
+				r.Header.Set(k, v)
+			}
+			w := httptest.NewRecorder()
+			err := templrx.Respond(w, r, tt.actions...)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("err = %v, want containing %q", err, tt.wantErr)
+				}
+				if w.Body.Len() != 0 {
+					t.Errorf("body = %q, want empty", w.Body.String())
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if w.Code != tt.wantCode {
+				t.Errorf("code = %d, want %d", w.Code, tt.wantCode)
+			}
+			if got := w.Header().Get("Location"); got != tt.wantLocation {
+				t.Errorf("Location = %q, want %q", got, tt.wantLocation)
+			}
+			if tt.wantCode == http.StatusOK {
+				if got := w.Header().Get("Content-Type"); got != "text/vnd.turbo-stream.html; charset=utf-8" {
+					t.Errorf("Content-Type = %q", got)
+				}
+				if got := w.Body.String(); got != tt.wantBody {
+					t.Errorf("got  %s\nwant %s", got, tt.wantBody)
+				}
 			}
 		})
 	}

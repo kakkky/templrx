@@ -49,6 +49,20 @@ func New(name string, props []any, inner templ.Component) *Component {
 	return &Component{name: name, props: props, inner: inner}
 }
 
+// Name returns the name by which the client side identifies the component.
+// templrx.Rerender uses it to choose the targets.
+func (b *Component) Name() string {
+	return b.name
+}
+
+// Element returns the element of this templrx component. An element has only
+// the name and the props, and does not render the contents.
+// templrx.Rerender uses it to send only the name and the props to the client
+// side.
+func (b *Component) Element() *Component {
+	return &Component{name: b.name, props: b.props, inner: templ.NopComponent}
+}
+
 // Render wraps the contents, writing the name and the props for a root, and
 // only the name for a child.
 func (b *Component) Render(ctx context.Context, w io.Writer) error {

@@ -1,9 +1,13 @@
 package templrx
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
+	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/a-h/templ"
 	"github.com/kakkky/hotwire-go/turbo"
@@ -156,9 +160,8 @@ func NewSlot[K SlotKey](id string) Slot[K] {
 //	</ul>
 //
 // The server renders the contents. They stay as they are when the templrx
-// component containing the Slot re-renders, and only templrx.Append,
-// templrx.Prepend, templrx.Replace, and templrx.Remove returned by the server
-// change them.
+// component containing the Slot re-renders, and only [Append], [Prepend],
+// [Replace], and [Remove] returned by the server change them.
 //
 // A templrx component placed in a Slot is hydrated as a root.
 func (s Slot[K]) Render(ctx context.Context, w io.Writer) error {
@@ -173,11 +176,115 @@ func (s Slot[K]) Render(ctx context.Context, w io.Writer) error {
 }
 
 // Key returns the attribute to put on an element in the Slot. An element with
-// it can be changed with templrx.Replace and templrx.Remove by key:
+// it can be changed with [Replace] and [Remove] by key:
 //
 //	<li { List.Key(id)... }>
 //
 // key must be unique within the Slot.
 func (s Slot[K]) Key(key K) templ.Attributes {
-	return templ.Attributes{"id": fmt.Sprintf("%s-%v", s.id, key)}
+	return templ.Attributes{"id": s.keyID(key)}
+}
+
+func (s Slot[K]) keyID(key K) string {
+	return fmt.Sprintf("%s-%v", s.id, key)
+}
+
+// Action is an operation that the server sends to the page with Respond.
+type Action struct {
+	render func(ctx context.Context, w io.Writer) error
+}
+
+// Respond answers a form submission with Actions instead of a new page. The
+// client side applies them in place, and templrx components keep their state:
+//
+//	templrx.Respond(w, r,
+//		templrx.Append(slot, c1),
+//		templrx.Rerender(c2),
+//	)
+//
+// A request not sent by templrx.gen.js (such as when JavaScript is disabled)
+// gets no Actions, and is redirected with 303 to the path and query of its
+// Referer, or to / when it has no Referer.
+//
+// templrx.gen.js receives Actions only for form submissions other than GET, so
+// Respond always redirects in a GET handler.
+func Respond(w http.ResponseWriter, r *http.Request, actions ...Action) error {
+	if !turbo.IsStreamRequest(r) {
+		location := "/"
+		// Use only the path and query, not the host, so that the redirect never
+		// goes to another origin. The host is not compared because behind a
+		// reverse proxy, r.Host can differ from the host the browser sees. A path
+		// starting with // is excluded because Location reads it as a URL with a
+		// host (//evil.example/...).
+		if u, err := url.Parse(r.Referer()); err == nil && (u.Scheme == "http" || u.Scheme == "https") && !strings.HasPrefix(u.Path, "//") {
+			location = u.RequestURI()
+		}
+		http.Redirect(w, r, location, http.StatusSeeOther)
+		return nil
+	}
+	// Render everything before writing, so that an error halfway does not
+	// leave a half-written response.
+	var buf bytes.Buffer
+	for _, a := range actions {
+		if err := a.render(r.Context(), &buf); err != nil {
+			return err
+		}
+	}
+	turbo.StreamHeader(w)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+// Append adds c at the end of the Slot s.
+func Append[K SlotKey](s Slot[K], c templ.Component) Action {
+	return Action{render: func(ctx context.Context, w io.Writer) error {
+		return turbo.StreamAppend(s.id).Render(templ.WithChildren(ctx, c), w)
+	}}
+}
+
+// Prepend adds c at the beginning of the Slot s.
+func Prepend[K SlotKey](s Slot[K], c templ.Component) Action {
+	return Action{render: func(ctx context.Context, w io.Writer) error {
+		return turbo.StreamPrepend(s.id).Render(templ.WithChildren(ctx, c), w)
+	}}
+}
+
+// Replace replaces the element with key in the Slot s with c. Put [Slot.Key]
+// with the same key on c too, so that Replace and Remove can target it again
+// later.
+func Replace[K SlotKey](s Slot[K], key K, c templ.Component) Action {
+	return Action{render: func(ctx context.Context, w io.Writer) error {
+		return turbo.StreamReplace(s.keyID(key)).Render(templ.WithChildren(ctx, c), w)
+	}}
+}
+
+// Remove removes the element with key from the Slot s.
+func Remove[K SlotKey](s Slot[K], key K) Action {
+	return Action{render: turbo.StreamRemove(s.keyID(key)).Render}
+}
+
+// Rerender re-renders every root of the templrx component c on the page with
+// the given c. State is not reset and keeps its values, and the contents of
+// Slots are not affected either.
+//
+// c must be a templrx component.
+func Rerender(c templ.Component) Action {
+	return Action{render: func(ctx context.Context, w io.Writer) error {
+		templrxComponent, ok := c.(*component.Component)
+		if !ok {
+			return fmt.Errorf("templrx: Rerender needs a templrx component, got %T (did you run templrx generate?)", c)
+		}
+		// The client side re-renders by itself from the name and the props it
+		// receives, so the contents are not sent. Only roots have data-props.
+		rootSelector := fmt.Sprintf(`templrx-component[data-name=%q][data-props]`, templrxComponent.Name())
+		// rerender is a Turbo Streams custom action that templrx.gen.js
+		// registers. hotwire-go has no function to build a custom action, so
+		// build the Elm directly.
+		stream := turbo.Elm{
+			Tag:      "turbo-stream",
+			InnerTag: "template",
+			Attrs:    turbo.Attrs{{Key: "action", Value: "rerender"}, {Key: "targets", Value: rootSelector}},
+		}
+		return stream.Render(templ.WithChildren(ctx, templrxComponent.Element()), w)
+	}}
 }
