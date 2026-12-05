@@ -9,12 +9,12 @@
 //   - a name: points to the code to run on the client side
 //   - props: the values passed to that code when it runs
 //
-// How they are given differs between templrx components and Externals. The
-// sections below describe each.
+// How they are given differs between templrx components and external
+// components. The sections below describe each.
 //
 // Within templrx generate, binder runs after templ generate and before the
 // compiler type-checks the packages. The compiler finds what to compile by
-// the calls binder added (runtime.Component, runtime.External).
+// the calls binder added (runtime.Component, runtime.ExternalComponent).
 //
 // # templrx components
 //
@@ -34,11 +34,12 @@
 //     arguments for a method): written to data-props for a root, and the
 //     client side starts running it with them
 //
-// # Externals
+// # External components
 //
 // TODO: Not implemented. The spec is not settled yet; the work is:
 //
-//   - replace calls to templrx.External("./x.ts") with runtime.External
+//   - replace calls to templrx.ExternalComponent("./x.ts") with
+//     runtime.ExternalComponent
 //   - give them a name and props
 //   - resolve the .ts path against the directory of the *_templ.go file
 package binder
