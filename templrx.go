@@ -278,13 +278,8 @@ func Rerender(c templ.Component) Action {
 		// receives, so the contents are not sent. Only roots have data-props.
 		rootSelector := fmt.Sprintf(`templrx-component[data-name=%q][data-props]`, templrxComponent.Name())
 		// rerender is a Turbo Streams custom action that templrx.gen.js
-		// registers. hotwire-go has no function to build a custom action, so
-		// build the Elm directly.
-		stream := turbo.Elm{
-			Tag:      "turbo-stream",
-			InnerTag: "template",
-			Attrs:    turbo.Attrs{{Key: "action", Value: "rerender"}, {Key: "targets", Value: rootSelector}},
-		}
+		// registers.
+		stream := turbo.StreamCustomAction("rerender", "", turbo.AttrTargets(rootSelector))
 		return stream.Render(templ.WithChildren(ctx, templrxComponent.Element()), w)
 	}}
 }
