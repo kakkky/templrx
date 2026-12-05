@@ -116,13 +116,13 @@ func NestedWithSlot() templ.Component {
 			}
 			ctx = templ.InitializeContext(ctx)
 			/* Root: it is in a Slot */
-			templ_7745c5c3_Err = component.New("test.Inner", []any{2}, templ.Raw("x")).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = component.NewComponent("test.Inner", []any{2}, templ.Raw("x")).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = component.New("test.Outer", []any{1}, list).Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = component.NewComponent("test.Outer", []any{1}, list).Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

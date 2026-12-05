@@ -15,5 +15,5 @@ import (
 // called while its parent runs and gets its props from the parent, so it
 // writes only its name.
 func Component(name string, props []any, c templ.Component) templ.Component {
-	return component.New(name, props, c)
+	return component.NewComponent(name, props, c)
 }

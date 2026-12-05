@@ -121,7 +121,7 @@ func TestKeyed(t *testing.T) {
 	}{
 		{
 			name:      "key is not written on the server",
-			component: templrx.Keyed(1, component.New("test.Component", []any{1}, templ.Raw("x"))),
+			component: templrx.Keyed(1, component.NewComponent("test.Component", []any{1}, templ.Raw("x"))),
 			want:      `<templrx-component data-name="test.Component" data-props='[1]'>x</templrx-component>`,
 		},
 	}
@@ -180,14 +180,14 @@ func TestRespond(t *testing.T) {
 		{
 			name:     "templrx component added to a slot is a root",
 			headers:  map[string]string{"Accept": "text/vnd.turbo-stream.html, text/html"},
-			actions:  []templrx.Action{templrx.Append(list, component.New("test.Item", []any{1}, templ.Raw("x")))},
+			actions:  []templrx.Action{templrx.Append(list, component.NewComponent("test.Item", []any{1}, templ.Raw("x")))},
 			wantCode: http.StatusOK,
 			wantBody: `<turbo-stream action="append" target="list"><template><templrx-component data-name="test.Item" data-props='[1]'>x</templrx-component></template></turbo-stream>`,
 		},
 		{
 			name:     "Rerender sends only the name and props to the roots",
 			headers:  map[string]string{"Accept": "text/vnd.turbo-stream.html, text/html"},
-			actions:  []templrx.Action{templrx.Rerender(component.New("test.Board", []any{2}, testcomponents.ListWithSlot([]int{1})))},
+			actions:  []templrx.Action{templrx.Rerender(component.NewComponent("test.Board", []any{2}, testcomponents.ListWithSlot([]int{1})))},
 			wantCode: http.StatusOK,
 			wantBody: `<turbo-stream action="rerender" targets="templrx-component[data-name=&#34;test.Board&#34;][data-props]"><template>` +
 				`<templrx-component data-name="test.Board" data-props='[2]'></templrx-component>` +

@@ -43,9 +43,9 @@ type Component struct {
 	inner templ.Component
 }
 
-// New creates a templrx component with the name name, the props props, and
-// the contents inner.
-func New(name string, props []any, inner templ.Component) *Component {
+// NewComponent creates a templrx component with the name name, the props
+// props, and the contents inner.
+func NewComponent(name string, props []any, inner templ.Component) *Component {
 	return &Component{name: name, props: props, inner: inner}
 }
 

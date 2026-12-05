@@ -21,8 +21,8 @@ templ ListWithSlot(keys []int) {
 // templrx component test.Inner in list.
 templ NestedWithSlot() {
 	// Root
-	@component.New("test.Outer", []any{1}, list) {
+	@component.NewComponent("test.Outer", []any{1}, list) {
 		{{ /* Root: it is in a Slot */ }}
-		@component.New("test.Inner", []any{2}, templ.Raw("x"))
+		@component.NewComponent("test.Inner", []any{2}, templ.Raw("x"))
 	}
 }

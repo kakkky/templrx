@@ -26,52 +26,52 @@ func TestComponent_Render(t *testing.T) {
 	}{
 		{
 			name:      "root writes name and props",
-			component: component.New("test.Component", []any{1, "a"}, templ.Raw("x")),
+			component: component.NewComponent("test.Component", []any{1, "a"}, templ.Raw("x")),
 			want:      `<templrx-component data-name="test.Component" data-props='[1,"a"]'>x</templrx-component>`,
 		},
 		{
 			name:      "child writes only name",
-			component: component.New("test.Outer", []any{1}, component.New("test.Inner", []any{2}, templ.Raw("x"))),
+			component: component.NewComponent("test.Outer", []any{1}, component.NewComponent("test.Inner", []any{2}, templ.Raw("x"))),
 			want:      `<templrx-component data-name="test.Outer" data-props='[1]'><templrx-component data-name="test.Inner">x</templrx-component></templrx-component>`,
 		},
 		{
 			name:      "struct fields keep declared names including unexported ones",
-			component: component.New("test.Component", []any{value{Name: "x", tags: []string{"t"}}}, templ.Raw("")),
+			component: component.NewComponent("test.Component", []any{value{Name: "x", tags: []string{"t"}}}, templ.Raw("")),
 			want:      `<templrx-component data-name="test.Component" data-props='[{"Name":"x","Flag":false,"tags":["t"]}]'></templrx-component>`,
 		},
 		{
 			name:      "map keys are sorted and written as strings",
-			component: component.New("test.Component", []any{map[int]string{2: "a", 10: "b"}}, templ.Raw("")),
+			component: component.NewComponent("test.Component", []any{map[int]string{2: "a", 10: "b"}}, templ.Raw("")),
 			want:      `<templrx-component data-name="test.Component" data-props='[{"10":"b","2":"a"}]'></templrx-component>`,
 		},
 		{
 			name:      "nil values are null and an empty slice is not",
-			component: component.New("test.Component", []any{nil, []int(nil), []int{}, map[string]int(nil), (*int)(nil)}, templ.Raw("")),
+			component: component.NewComponent("test.Component", []any{nil, []int(nil), []int{}, map[string]int(nil), (*int)(nil)}, templ.Raw("")),
 			want:      `<templrx-component data-name="test.Component" data-props='[null,null,[],null,null]'></templrx-component>`,
 		},
 		{
 			name:      "pointer is written as the value it points to",
-			component: component.New("test.Component", []any{&n}, templ.Raw("")),
+			component: component.NewComponent("test.Component", []any{&n}, templ.Raw("")),
 			want:      `<templrx-component data-name="test.Component" data-props='[1]'></templrx-component>`,
 		},
 		{
 			name:      "floats are shortest and NaN and Inf are null",
-			component: component.New("test.Component", []any{0.1, 1e6, math.NaN(), math.Inf(1)}, templ.Raw("")),
+			component: component.NewComponent("test.Component", []any{0.1, 1e6, math.NaN(), math.Inf(1)}, templ.Raw("")),
 			want:      `<templrx-component data-name="test.Component" data-props='[0.1,1e+06,null,null]'></templrx-component>`,
 		},
 		{
 			name:      "quote and HTML characters in strings are escaped",
-			component: component.New("test.Component", []any{"it's <b>&</b>"}, templ.Raw("")),
+			component: component.NewComponent("test.Component", []any{"it's <b>&</b>"}, templ.Raw("")),
 			want:      `<templrx-component data-name="test.Component" data-props='["it\u0027s \u003cb\u003e\u0026\u003c/b\u003e"]'></templrx-component>`,
 		},
 		{
 			name:      "func prop of root is an error",
-			component: component.New("test.Component", []any{func() {}}, templ.Raw("")),
+			component: component.NewComponent("test.Component", []any{func() {}}, templ.Raw("")),
 			wantErr:   "func prop",
 		},
 		{
 			name:      "unsupported prop type is an error",
-			component: component.New("test.Component", []any{make(chan int)}, templ.Raw("")),
+			component: component.NewComponent("test.Component", []any{make(chan int)}, templ.Raw("")),
 			wantErr:   "unsupported prop type",
 		},
 	}
@@ -103,7 +103,7 @@ func TestComponent_Element(t *testing.T) {
 	}{
 		{
 			name:      "writes the name and props without the content",
-			component: component.New("test.Component", []any{1}, templ.Raw("x")),
+			component: component.NewComponent("test.Component", []any{1}, templ.Raw("x")),
 			want:      `<templrx-component data-name="test.Component" data-props='[1]'></templrx-component>`,
 		},
 	}
@@ -128,12 +128,12 @@ func TestToRoot(t *testing.T) {
 	}{
 		{
 			name:      "templrx component inside a root becomes a root",
-			component: component.New("test.Outer", []any{1}, component.ToRoot(component.New("test.Inner", []any{2}, templ.Raw("x")))),
+			component: component.NewComponent("test.Outer", []any{1}, component.ToRoot(component.NewComponent("test.Inner", []any{2}, templ.Raw("x")))),
 			want:      `<templrx-component data-name="test.Outer" data-props='[1]'><templrx-component data-name="test.Inner" data-props='[2]'>x</templrx-component></templrx-component>`,
 		},
 		{
 			name:      "templrx component outside of any root stays a root",
-			component: component.ToRoot(component.New("test.Inner", []any{2}, templ.Raw("x"))),
+			component: component.ToRoot(component.NewComponent("test.Inner", []any{2}, templ.Raw("x"))),
 			want:      `<templrx-component data-name="test.Inner" data-props='[2]'>x</templrx-component>`,
 		},
 	}
