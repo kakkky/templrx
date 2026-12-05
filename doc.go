@@ -11,18 +11,17 @@
 //
 // # Roots and children
 //
-// For example, when TodoList, EditButton, and TodoItem are all templrx
-// components:
+// For example, when Parent, Child, and Item are all templrx components:
 //
-//	var todoItems = templrx.NewSlot[int]("todo-items")
+//	var slot = templrx.NewSlot[int]("slot")
 //
-//	templ TodoList(todos []Todo) {                         // root
-//		{{ editing := templrx.State(false) }}
-//		@EditButton(func() { editing = !editing })         // child: can take a func
+//	templ Parent(ids []int) {                  // root
+//		{{ open := templrx.State(false) }}
+//		@Child(func() { open = !open })        // child: can take a func
 //		<ul>
-//			@todoItems {
-//				for _, t := range todos {
-//					@TodoItem(t)                           // root, because it is in a Slot
+//			@slot {
+//				for _, id := range ids {
+//					@Item(id)                  // root, because it is in a Slot
 //				}
 //			}
 //		</ul>

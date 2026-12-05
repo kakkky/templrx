@@ -55,8 +55,8 @@ func Head(src string) templ.Component {
 //
 // Assigning to the returned variable re-renders the component in the browser:
 //
-//	{{ count := templrx.State(0) }}
-//	<button { templrx.OnClick(func() { count++ })... }>{ count }</button>
+//	{{ n := templrx.State(0) }}
+//	<button { templrx.OnClick(func() { n++ })... }>{ n }</button>
 //
 // State must be called at the top level of a component body (not inside if,
 // for, or a closure).
@@ -76,8 +76,8 @@ func State[T any](initial T) T {
 //
 // Assigning to the returned variable re-renders the component in the browser:
 //
-//	{{ theme := templrx.PersistedState("theme", "light") }}
-//	<button { templrx.OnClick(func() { theme = "dark" })... }>{ theme }</button>
+//	{{ v := templrx.PersistedState("key", "a") }}
+//	<button { templrx.OnClick(func() { v = "b" })... }>{ v }</button>
 //
 // PersistedState must be called at the top level of a component body (not
 // inside if, for, or a closure).
@@ -105,8 +105,8 @@ type ComponentKey interface {
 // component. When the list is reordered, or items are added or removed in the
 // middle, each state stays with its item:
 //
-//	for _, t := range todos {
-//		@templrx.Keyed(t.ID, TodoItem(t))
+//	for _, id := range ids {
+//		@templrx.Keyed(id, Item(id))
 //	}
 //
 // Without keys, states are carried over by position, so when the order
@@ -133,7 +133,7 @@ type SlotKey interface {
 // of the contents need a Slot with the same id and key type, so it is best to
 // define it once as a package variable and share it:
 //
-//	var TodoList = templrx.NewSlot[int]("todo-list")
+//	var List = templrx.NewSlot[int]("list")
 //
 // K is the type of the keys that identify the elements in the Slot (see Key).
 type Slot[K SlotKey] struct {
@@ -148,9 +148,9 @@ func NewSlot[K SlotKey](id string) Slot[K] {
 // Render places the Slot. Pass the contents as children:
 //
 //	<ul>
-//		@TodoList {
-//			for _, t := range todos {
-//				<li { TodoList.Key(t.ID)... }>{ t.Title }</li>
+//		@List {
+//			for _, id := range ids {
+//				<li { List.Key(id)... }>{ id }</li>
 //			}
 //		}
 //	</ul>
@@ -175,7 +175,7 @@ func (s Slot[K]) Render(ctx context.Context, w io.Writer) error {
 // Key returns the attribute to put on an element in the Slot. An element with
 // it can be changed with templrx.Replace and templrx.Remove by key:
 //
-//	<li { TodoList.Key(t.ID)... }>
+//	<li { List.Key(id)... }>
 //
 // key must be unique within the Slot.
 func (s Slot[K]) Key(key K) templ.Attributes {
