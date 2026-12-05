@@ -11,7 +11,7 @@ import templruntime "github.com/a-h/templ/runtime"
 
 import (
 	"github.com/kakkky/templrx"
-	"github.com/kakkky/templrx/runtime"
+	"github.com/kakkky/templrx/internal/component"
 )
 
 var list = templrx.NewSlot[int]("list")
@@ -116,13 +116,13 @@ func NestedWithSlot() templ.Component {
 			}
 			ctx = templ.InitializeContext(ctx)
 			/* Root: it is in a Slot */
-			templ_7745c5c3_Err = runtime.Component("test.Inner", []any{2}, templ.Raw("x")).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = component.New("test.Inner", []any{2}, templ.Raw("x")).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = runtime.Component("test.Outer", []any{1}, list).Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = component.New("test.Outer", []any{1}, list).Render(templ.WithChildren(ctx, templ_7745c5c3_Var4), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

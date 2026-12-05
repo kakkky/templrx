@@ -2,7 +2,7 @@ package testcomponents
 
 import (
 	"github.com/kakkky/templrx"
-	"github.com/kakkky/templrx/runtime"
+	"github.com/kakkky/templrx/internal/component"
 )
 
 var list = templrx.NewSlot[int]("list")
@@ -21,8 +21,8 @@ templ ListWithSlot(keys []int) {
 // templrx component test.Inner in list.
 templ NestedWithSlot() {
 	// Root
-	@runtime.Component("test.Outer", []any{1}, list) {
+	@component.New("test.Outer", []any{1}, list) {
 		{{ /* Root: it is in a Slot */ }}
-		@runtime.Component("test.Inner", []any{2}, templ.Raw("x"))
+		@component.New("test.Inner", []any{2}, templ.Raw("x"))
 	}
 }
