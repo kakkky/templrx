@@ -4,8 +4,8 @@
 // and handlers are never called on the server.
 //
 // For now, it defines only a part of the Web API, listed below. The members
-// are also limited to those that Go types can express. Use External
-// (TypeScript) for the APIs that are not here.
+// are also limited to those that Go types can express. Use an external
+// component (templrx.Impl) for the APIs that are not here.
 //
 // # Events
 //

@@ -17,3 +17,14 @@ import (
 func Component(name string, props []any, c templ.Component) templ.Component {
 	return component.NewComponent(name, props, c)
 }
+
+// ExternalComponent writes the empty <templrx-external-component> element of
+// an external component. In the browser, templrx.gen.js finds the element and
+// mounts the TypeScript implementation named by data-name. props are the
+// arguments of the templ component, keyed by their names.
+//
+// src is not used when rendering. `templrx generate` reads it from the call to
+// find the TypeScript file.
+func ExternalComponent(name, src string, props map[string]any) templ.Component {
+	return component.NewExternalComponent(name, props)
+}

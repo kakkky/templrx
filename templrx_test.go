@@ -25,7 +25,7 @@ func TestHead(t *testing.T) {
 			src:  "/templrx.gen.js",
 			want: `<meta name="turbo-refresh-method" content="morph">` +
 				`<meta name="turbo-refresh-scroll" content="preserve">` +
-				`<style>templrx-component,templrx-external,templrx-slot{display:contents}</style>` +
+				`<style>templrx-component,templrx-external-component,templrx-slot{display:contents}</style>` +
 				`<script type="module" src="/templrx.gen.js"></script>`,
 		},
 		{
@@ -33,7 +33,7 @@ func TestHead(t *testing.T) {
 			src:  `/a"b.js`,
 			want: `<meta name="turbo-refresh-method" content="morph">` +
 				`<meta name="turbo-refresh-scroll" content="preserve">` +
-				`<style>templrx-component,templrx-external,templrx-slot{display:contents}</style>` +
+				`<style>templrx-component,templrx-external-component,templrx-slot{display:contents}</style>` +
 				`<script type="module" src="/a&#34;b.js"></script>`,
 		},
 	}

@@ -90,8 +90,8 @@ func BindTemplFiles(modAbsPath, modName string) ([]string, error) {
 //
 //   - wraps the component it returns with runtime.Component if it is a
 //     templrx component
-//   - TODO: replaces calls to templrx.ExternalComponent with
-//     runtime.ExternalComponent
+//   - TODO: replaces the component it returns with runtime.ExternalComponent
+//     if it calls templrx.Impl
 //
 // pkgPath is the import path of the package of the file, used for names.
 //
@@ -155,7 +155,7 @@ func bindTemplFile(filename string, src []byte, pkgPath string) ([]byte, error) 
 		}
 
 		patches = append(patches, bindComponent(fset, fn, generatedTemplate, alias, pkgPath)...)
-		// TODO: Also add the patches of bindExternals.
+		// TODO: Also add the patches of bindExternalComponent.
 	}
 	if len(patches) == 0 {
 		return src, nil
@@ -266,8 +266,8 @@ func bindComponent(fset *token.FileSet, fn *ast.FuncDecl, generatedTemplate *ast
 	}
 }
 
-// TODO: Add bindExternals. It returns the patches that replace calls to
-// templrx.ExternalComponent in a templ component with
+// TODO: Add bindExternalComponent. It returns the patches that replace the
+// component returned by a templ component calling templrx.Impl with
 // runtime.ExternalComponent, and bindTemplFile calls it alongside
 // bindComponent.
 

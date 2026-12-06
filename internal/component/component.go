@@ -1,20 +1,3 @@
-// Package component is the server side of templrx components.
-//
-// templrx components form a tree of roots and their children. A templrx
-// component rendered inside another templrx component is a child, and the
-// others are roots. When rendering on the server, a root puts a value that
-// marks children into the ctx it renders its contents with, and the templrx
-// components inside see it and know they are children. The contents of a Slot
-// remove that value with ToRoot, so the templrx components inside become new
-// roots.
-//
-//	templ component
-//	├── templrx component              // Root
-//	│   ├── templrx component          // Child
-//	│   │   └── templrx component      // Child
-//	│   └── Slot
-//	│       └── templrx component      // Root
-//	└── templrx component              // Root
 package component
 
 import (

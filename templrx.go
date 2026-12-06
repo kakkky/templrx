@@ -43,7 +43,7 @@ func Head(src string) templ.Component {
 		}
 		// templrx elements only mark the boundaries of components, so keep them
 		// out of the layout.
-		style := `<style>templrx-component,templrx-external,templrx-slot{display:contents}</style>`
+		style := `<style>templrx-component,templrx-external-component,templrx-slot{display:contents}</style>`
 		script := `<script type="module" src="` + templ.EscapeString(src) + `"></script>`
 		_, err := io.WriteString(w, style+script)
 		return err
@@ -97,6 +97,30 @@ func State[T any](initial T) T {
 func PersistedState[T any](key string, initial T) T {
 	return initial
 }
+
+// Impl makes the templ component that calls it an external component. An
+// external component is implemented in TypeScript: on the client side, the
+// TypeScript implementation at src is mounted on the element of the templ
+// component and makes its contents. src is relative to the .templ file:
+//
+//	templ Chart(values []int) {
+//		{{ templrx.Impl("./chart.ts") }}
+//	}
+//
+//	// chart.ts
+//	export default defineExternal<Chart>((host, props) => {
+//		// draw a chart of props.values in host (the element of Chart)
+//	})
+//
+// The arguments of the templ component become the props, and the TypeScript
+// implementation receives them by name (props.values). An external component
+// can take funcs only as a child of a templrx component. As a root, its props
+// are sent from the server, so they are limited to values that can be JSON.
+//
+// The TypeScript implementation makes the contents, so the templ component
+// can have nothing other than Impl (no elements, children, State, OnClick, and
+// so on).
+func Impl(src string) {}
 
 // ComponentKey is the type of the keys of Keyed. Keys are compared by value on
 // the client side, so they are limited to integers and strings, for which that

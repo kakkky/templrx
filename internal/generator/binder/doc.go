@@ -38,8 +38,8 @@
 //
 // TODO: Not implemented. The spec is not settled yet; the work is:
 //
-//   - replace calls to templrx.ExternalComponent("./x.ts") with
-//     runtime.ExternalComponent
+//   - replace the component returned by a templ component calling
+//     templrx.Impl("./x.ts") with runtime.ExternalComponent
 //   - give them a name and props
 //   - resolve the .ts path against the directory of the *_templ.go file
 package binder
