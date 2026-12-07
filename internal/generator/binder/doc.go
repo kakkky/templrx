@@ -36,10 +36,23 @@
 //
 // # External components
 //
-// TODO: Not implemented. The spec is not settled yet; the work is:
+// A templ component that calls templrx.Impl becomes an external component. Its
+// TypeScript implementation makes the contents, so binder replaces the whole
+// component it returns with runtime.ExternalComponent and discards the body
+// templ generated.
 //
-//   - replace the component returned by a templ component calling
-//     templrx.Impl("./x.ts") with runtime.ExternalComponent
-//   - give them a name and props
-//   - resolve the .ts path against the directory of the *_templ.go file
+//	return templrxruntime.ExternalComponent("example.com/app.Chart", "./chart.ts", map[string]any{"values": values})
+//
+// The name, the src, and the props work as follows.
+//
+//   - name: the same as for templrx components
+//   - src: as written in Impl. The compiler resolves it relative to the
+//     .templ file
+//   - props: a map keyed by the names of the parameters. Unnamed and _
+//     parameters are left out. A method also puts its receiver if it has a
+//     name
+//
+// Anything else in the component (elements, children, State, and so on) is
+// discarded with the body. If Impl is called more than once, the first one is
+// used. A non-string-literal argument of Impl is an error.
 package binder

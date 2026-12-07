@@ -117,9 +117,9 @@ func PersistedState[T any](key string, initial T) T {
 // can take funcs only as a child of a templrx component. As a root, its props
 // are sent from the server, so they are limited to values that can be JSON.
 //
-// The TypeScript implementation makes the contents, so the templ component
-// can have nothing other than Impl (no elements, children, State, OnClick, and
-// so on).
+// The TypeScript implementation makes the contents, so anything else in the
+// templ component (elements, children, State, OnClick, and so on) is not
+// rendered.
 func Impl(src string) {}
 
 // ComponentKey is the type of the keys of Keyed. Keys are compared by value on

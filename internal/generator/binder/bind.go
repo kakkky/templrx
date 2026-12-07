@@ -90,8 +90,8 @@ func BindTemplFiles(modAbsPath, modName string) ([]string, error) {
 //
 //   - wraps the component it returns with runtime.Component if it is a
 //     templrx component
-//   - TODO: replaces the component it returns with runtime.ExternalComponent
-//     if it calls templrx.Impl
+//   - replaces the component it returns with runtime.ExternalComponent if it
+//     calls templrx.Impl (an external component)
 //
 // pkgPath is the import path of the package of the file, used for names.
 //
@@ -129,6 +129,7 @@ func bindTemplFile(filename string, src []byte, pkgPath string) ([]byte, error) 
 
 	// Find the templ components and collect the patches for each.
 	var patches []patch
+	var hasExternalComponent bool
 	for _, decl := range f.Decls {
 		// A templ component is a function or method whose body is only
 		// `return templruntime.GeneratedTemplate(...)`.
@@ -154,11 +155,28 @@ func bindTemplFile(filename string, src []byte, pkgPath string) ([]byte, error) 
 			continue
 		}
 
+		// A component calling Impl is an external component and is replaced
+		// as a whole. State and the like in it are discarded with the body,
+		// so it is not wrapped by bindComponent.
+		externalComponentPatches, err := bindExternalComponent(fset, fn, generatedTemplate, alias, pkgPath)
+		if err != nil {
+			return nil, err
+		}
+		if len(externalComponentPatches) > 0 {
+			patches = append(patches, externalComponentPatches...)
+			hasExternalComponent = true
+			continue
+		}
 		patches = append(patches, bindComponent(fset, fn, generatedTemplate, alias, pkgPath)...)
-		// TODO: Also add the patches of bindExternalComponent.
 	}
 	if len(patches) == 0 {
 		return src, nil
+	}
+	// External components discard the body templ generated, including the
+	// call to Impl, so the templrx import can become unused and fail to
+	// compile. Mark it as used.
+	if hasExternalComponent {
+		patches = append(patches, patch{posFrom: len(src), posTo: len(src), text: fmt.Sprintf("\nvar _ = %s.Impl\n", alias)})
 	}
 
 	// Add the import of the runtime package right after the package clause.
@@ -218,26 +236,11 @@ func bindComponent(fset *token.FileSet, fn *ast.FuncDecl, generatedTemplate *ast
 		return nil
 	}
 
-	// The name is package path.function name, or package path.type name.method
-	// name for a method. Pointer receivers also use only the type name.
-	componentName := pkgPath + "."
+	// The body of a method refers to the receiver, so put it first in the props.
 	fields := fn.Type.Params.List
 	if fn.Recv != nil {
-		recvType := fn.Recv.List[0].Type
-		if star, ok := recvType.(*ast.StarExpr); ok {
-			recvType = star.X
-		}
-		switch t := recvType.(type) {
-		case *ast.IndexExpr:
-			recvType = t.X
-		case *ast.IndexListExpr:
-			recvType = t.X
-		}
-		componentName += recvType.(*ast.Ident).Name + "."
-		// The body of a method refers to the receiver, so put it first in the props.
 		fields = slices.Concat(fn.Recv.List, fields)
 	}
-	componentName += fn.Name.Name
 
 	// Unnamed and _ parameters cannot be referred to, so they are nil in the props.
 	var props []string
@@ -260,16 +263,100 @@ func bindComponent(fset *token.FileSet, fn *ast.FuncDecl, generatedTemplate *ast
 		{
 			posFrom: start,
 			posTo:   start,
-			text:    fmt.Sprintf("%s.Component(%q, []any{%s}, ", runtimeAlias, componentName, strings.Join(props, ", ")),
+			text:    fmt.Sprintf("%s.Component(%q, []any{%s}, ", runtimeAlias, componentName(fn, pkgPath), strings.Join(props, ", ")),
 		},
 		{posFrom: end, posTo: end, text: ")"},
 	}
 }
 
-// TODO: Add bindExternalComponent. It returns the patches that replace the
-// component returned by a templ component calling templrx.Impl with
-// runtime.ExternalComponent, and bindTemplFile calls it alongside
-// bindComponent.
+// bindExternalComponent returns the patches that replace generatedTemplate,
+// which the templ component fn returns, with runtime.ExternalComponent if fn
+// calls templrx.Impl. The replacement makes fn an external component. Its
+// TypeScript implementation makes the contents, so the body templ generated
+// (including anything else written besides Impl) is discarded. It returns nil
+// if fn does not call Impl.
+//
+// If Impl is called more than once, the first one is used. A
+// non-string-literal argument of Impl is an error.
+func bindExternalComponent(fset *token.FileSet, fn *ast.FuncDecl, generatedTemplate *ast.CallExpr, alias, pkgPath string) ([]patch, error) {
+	// Find the call to Impl in fn. Without one, fn is not an external
+	// component. With more than one, use the first.
+	var implCall *ast.CallExpr
+	for n := range ast.Preorder(fn.Body) {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			continue
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || sel.Sel.Name != "Impl" {
+			continue
+		}
+		if x, ok := sel.X.(*ast.Ident); ok && x.Name == alias {
+			implCall = call
+			break
+		}
+	}
+	if implCall == nil {
+		return nil, nil
+	}
+
+	// Take the argument of Impl (the path of the TypeScript file). It must be
+	// a string literal so that the compiler can read it from the call.
+	var src *ast.BasicLit
+	if len(implCall.Args) == 1 {
+		src, _ = implCall.Args[0].(*ast.BasicLit)
+	}
+	if src == nil || src.Kind != token.STRING {
+		return nil, fmt.Errorf("%s: the argument of templrx.Impl must be a string literal", fset.Position(implCall.Pos()))
+	}
+
+	// The props map the names of the parameters to the parameters
+	// ("values": values). Unnamed and _ parameters cannot be keys, so they are
+	// left out.
+	fields := fn.Type.Params.List
+	if fn.Recv != nil {
+		fields = slices.Concat(fn.Recv.List, fields)
+	}
+	var props []string
+	for _, field := range fields {
+		for _, param := range field.Names {
+			if param.Name != "_" {
+				props = append(props, fmt.Sprintf("%q: %s", param.Name, param.Name))
+			}
+		}
+	}
+
+	// Replace the whole GeneratedTemplate(...) that fn returns with
+	// runtime.ExternalComponent. src is embedded as written; the compiler,
+	// which knows the position of the call, resolves it relative to the .templ
+	// file.
+	return []patch{{
+		posFrom: fset.Position(generatedTemplate.Pos()).Offset,
+		posTo:   fset.Position(generatedTemplate.End()).Offset,
+		text:    fmt.Sprintf("%s.ExternalComponent(%q, %s, map[string]any{%s})", runtimeAlias, componentName(fn, pkgPath), src.Value, strings.Join(props, ", ")),
+	}}, nil
+}
+
+// componentName returns the name of the templ component fn: package
+// path.function name, or package path.type name.method name for a method.
+// Pointer receivers and generic types also use only the type name.
+func componentName(fn *ast.FuncDecl, pkgPath string) string {
+	name := pkgPath + "."
+	if fn.Recv != nil {
+		recvType := fn.Recv.List[0].Type
+		if star, ok := recvType.(*ast.StarExpr); ok {
+			recvType = star.X
+		}
+		switch t := recvType.(type) {
+		case *ast.IndexExpr:
+			recvType = t.X
+		case *ast.IndexListExpr:
+			recvType = t.X
+		}
+		name += recvType.(*ast.Ident).Name + "."
+	}
+	return name + fn.Name.Name
+}
 
 // patch replaces src from posFrom to posTo with text. If posFrom and posTo
 // are the same, it inserts text at that position.
