@@ -60,8 +60,8 @@ test("delete asks first, cancel goes back, and delete removes the row", async ()
 	await page.waitForFunction((n) => document.querySelectorAll("li.todo-item").length === n - 1, n);
 });
 
-test("the progress ring External is mounted", async () => {
-	await page.waitForSelector("templrx-external canvas");
+test("the progress ring external component is mounted", async () => {
+	await page.waitForSelector("templrx-external-component canvas");
 });
 
 test("navigating away and back keeps components working", async () => {

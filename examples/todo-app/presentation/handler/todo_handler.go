@@ -83,7 +83,7 @@ func (h *TodoHandler) About(w http.ResponseWriter, r *http.Request) {
 
 // respond sends the updates together with new counts for the board, which
 // the board renders itself (filter buttons and the progress ring).
-func (h *TodoHandler) respond(w http.ResponseWriter, r *http.Request, updates ...templrx.Update) {
+func (h *TodoHandler) respond(w http.ResponseWriter, r *http.Request, updates ...templrx.Action) {
 	total, done, err := h.uc.Counts(r.Context())
 	if err != nil {
 		serverError(w, err)

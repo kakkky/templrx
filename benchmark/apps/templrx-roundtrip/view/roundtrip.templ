@@ -48,12 +48,12 @@ templ Board(count int) {
 	<p id="count">{ strconv.Itoa(count) } rows</p>
 	<button id="compact" type="button" { templrx.OnClick(func() { compact = !compact })... }>Compact</button>
 	<ul id="list" class={ templ.KV("compact", compact) }>
-		@templrx.Slot(Rows) {
+		@Rows {
 			{ children... }
 		}
 	</ul>
 }
 
 templ RowItem(r Row) {
-	<li { templrx.SlotKey(Rows, r.ID)... }><span class="id">{ strconv.Itoa(r.ID) }</span> <span class="lbl">{ r.Label }</span></li>
+	<li { Rows.Key(r.ID)... }><span class="id">{ strconv.Itoa(r.ID) }</span> <span class="lbl">{ r.Label }</span></li>
 }

@@ -406,5 +406,5 @@ benchmark/
 
 - Apple M1, 16 GB, macOS 15.5
 - Go 1.27.1, Node v24.15.0, Chrome 158.0.8127.108 (headless, via playwright-core)
-- React 19.3, Preact 11.2, Vue 3.5, Svelte 5.60, Solid 1.9 (vite-plugin-solid does not support Solid 2 yet), Vite 8.4; templ v0.3.1070
+- React 19.3, Preact 11.2, Vue 3.5, Svelte 5.60, Solid 1.9 (vite-plugin-solid does not support Solid 2 yet), Vite 8.4; templ v0.3.1118
 - templrx on the `poc` branch, at the commit that last updated `results/`

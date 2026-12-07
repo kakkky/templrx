@@ -103,4 +103,17 @@ test("children with unchanged props keep their DOM and state when the parent ren
 	await text(page, "#m1 .count", "1");
 });
 
+test("a method component gets its receiver, and currentTarget is the element with the handler", async () => {
+	await page.click("#hello-ann span");
+	await text(page, "#clicked", "hello-ann");
+});
+
+test("an external component calls a func prop of its templrx parent", async () => {
+	await page.click("#step");
+	await text(page, "#step-n", "1");
+	await page.click("#step");
+	await text(page, "#step-n", "2");
+	await text(page, "#step", "step 2");
+});
+
 test("no errors", () => assert.deepEqual(page.errors, []));

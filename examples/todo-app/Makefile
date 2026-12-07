@@ -1,6 +1,6 @@
 .PHONY: gen run dev build
 
-# templ generate, then templrx generate (instruments *_templ.go, writes assets/dist/templrx.gen.js).
+# templ generate, then templrx generate (binds *_templ.go, writes assets/dist/templrx.gen.js).
 gen:
 	go tool templ generate
 	go tool templrx generate -o assets/dist

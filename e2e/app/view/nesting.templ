@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/kakkky/templrx"
+	"github.com/kakkky/templrx/webapi"
 )
 
 templ Nest() {
@@ -81,10 +82,36 @@ templ MemoChild(i int) {
 	</div>
 }
 
+// Greeter has a method component: the receiver is part of its props.
+type Greeter struct {
+	Name string
+}
+
+templ (g Greeter) Hello() {
+	{{ clicked := templrx.State("") }}
+	<div id="hello">
+		<button id={ "hello-" + g.Name } { templrx.OnClick(func(e webapi.PointerEvent) { clicked = e.CurrentTarget().(webapi.Element).Id() })... }><span>{ g.Name }</span></button>
+		<p id="clicked">{ clicked }</p>
+	</div>
+}
+
+// StepperHost passes a func to the external component Stepper, its child.
+templ StepperHost() {
+	{{ n := templrx.State(0) }}
+	<p id="step-n">{ strconv.Itoa(n) }</p>
+	@Stepper(n, func(v int) { n = v })
+}
+
+templ Stepper(value int, onStep func(v int)) {
+	{{ templrx.Impl("./stepper.ts") }}
+}
+
 templ NestingPage() {
 	@Page("nesting") {
 		@Nest()
 		@KeyList()
 		@MemoList()
+		@Greeter{Name: "ann"}.Hello()
+		@StepperHost()
 	}
 }

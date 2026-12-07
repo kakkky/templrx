@@ -32,11 +32,11 @@ func (c TodoCounts) Of(filter string) int {
 	}
 }
 
-// TodoBoard renders the filter and the counts in the browser. The todos are
-// passed as children and live in the TodoList slot, so the server adds,
-// replaces, and removes them one by one.
+// TodoBoard is a templrx component: the filter and the counts run on the
+// client side. The todos are passed as children and live in the TodoList
+// Slot, so the server adds, replaces, and removes them one by one.
 templ TodoBoard(counts TodoCounts) {
-	{{ filter := templrx.Persist(FilterAll) }}
+	{{ filter := templrx.PersistedState("todo-filter", FilterAll) }}
 	<section class="board">
 		<div class="board-header">
 			<nav class="filters" aria-label="Filter">
@@ -58,7 +58,7 @@ templ TodoBoard(counts TodoCounts) {
 			<p class="empty">Nothing here.</p>
 		}
 		<ul class="todo-list" data-filter={ filter }>
-			@templrx.Slot(TodoList) {
+			@TodoList {
 				{ children... }
 			}
 		</ul>
