@@ -1,11 +1,18 @@
 ---
-description: Read when writing or changing a templ component that runs in the browser - State, Persist, event handlers, props, and nesting rules.
+description: Read when writing or changing a templrx component (a templ component that runs on the client side) - State, PersistedState, event handlers, props, roots and children, and nesting rules.
 ---
 # Components
 
-A component is a plain templ function. Calling any of `templrx.State`, `templrx.Persist`, or an
-event handler (`templrx.OnClick`, ...) inside it makes it run in the browser too. Callers do not
-need to know.
+A templrx component is a plain templ component. Calling any of `templrx.State`,
+`templrx.PersistedState`, or an event handler (`templrx.OnClick`, ...) in its body makes it run on
+the client side too. Callers do not need to know.
+
+Methods work too: `templ (p Panel) Toggle()` is a templrx component named
+`<package path>.Panel.Toggle`, and its receiver is part of its props (the first one).
+
+Call these functions directly in the body of the templ component. `templrx generate` reports an
+error for calls in other functions (e.g. a helper returning `templ.Attributes`), because only calls
+written in the body make the component a templrx component.
 
 ## State
 
@@ -21,15 +28,17 @@ templ Filter() {
   are not rendered again.
 - Call `State` at the top level of the component body: not inside `if`, `for`, or a closure.
   The compiler rejects other placements.
-- State is not sent from the server. The initial value is computed again in the browser.
+- State is not sent from the server. The initial value is computed again on the client side.
 - State is kept when the server answers a form (redirect back or `templrx.Respond`). It resets
   when the component is created again (e.g. navigating to another page and back).
 
-## Persist
+## PersistedState
 
-`{{ x := templrx.Persist(initial) }}` is State stored in the tab's `sessionStorage`. It survives
-navigation and reloads in the same tab and starts from `initial` in a new tab.
+`{{ x := templrx.PersistedState("key", initial) }}` is State stored in the browser's `localStorage`
+under `key`. It survives navigation, reloads, and closing the tab; without a stored value it starts
+from `initial`.
 
+- `key` must not overlap with the key of another `PersistedState`.
 - The value must survive JSON: no funcs, channels, or interfaces; map keys must be strings or
   integers. The compiler checks this.
 - The server always renders `initial`, so after a reload the stored value appears when the
@@ -57,6 +66,7 @@ There is one handler per DOM event that fires at elements (`OnClick`, `OnInput`,
 - Read the element through a type assertion: `e.Target().(webapi.HTMLInputElement).Value()`, or
   `el, ok := e.Target().(webapi.HTMLButtonElement)`. The assertion checks the browser object's
   type.
+- `e.CurrentTarget()` is the element the handler is on, as in the DOM.
 - Nullable strings and numbers read as `""` / `0`.
 
 After a handler runs the component that rendered it re-renders, even if no state changed. Re-renders happen right
@@ -65,18 +75,23 @@ handler cleared them.
 
 ## Props
 
-Props are the function arguments.
+Props are the arguments of the templ component (and the receiver of a method).
 
-- The outermost component on the page gets its props from the server as JSON. They must be
-  serializable: no funcs (an error is returned while rendering).
-- Struct fields keep their Go names in the browser; `json` tags are ignored.
-- A component rendered by another component gets its props directly as values, funcs included.
+- A root gets its props from the server as JSON in `data-props`. They must be serializable: no
+  funcs. `templrx generate` reports a func passed where the component is a root (outside any
+  templrx component, or in a Slot); a func that cannot be followed statically fails while
+  rendering.
+- Struct fields keep their Go names on the client side; `json` tags are ignored. Unexported
+  fields are written too, so do not put values in a view model that the page must not see.
+- A child gets its props directly from its parent as values, funcs included. It writes only its
+  name on the server.
 
 ## Nesting
 
-Components can render other components. A child's state is kept by its name and call order
-within the parent, so in a list that is reordered or filtered, state stays at its position, not
-with its item. Give such children a key with `templrx.Keyed` to keep state with the item:
+templrx components can render other templrx components. A child's state is kept by its name and
+call order within the parent, so in a list that is reordered or filtered, state stays at its
+position, not with its item. Give such children a key with `templrx.Keyed` to keep state with the
+item:
 
 ```templ
 for _, t := range todos {
@@ -84,7 +99,8 @@ for _, t := range todos {
 }
 ```
 
-Keys must be unique among the components rendered by the same component.
+Keys are integers or strings and must be unique among the components rendered by the same
+component.
 
 A child whose own state changes re-renders alone, so a list of child components with their own
 state stays cheap to update. To change what the parent shows, assign to the parent's state (e.g.
@@ -96,8 +112,8 @@ and it has no children. This applies to props that are basic values (numbers, st
 structs of basic values; children with funcs, slices, maps, or nested structs as props always
 render.
 
-Plain templ components and Go helper functions called by a component are compiled too. See
-`go-subset` for what they may use.
+Plain templ components and Go helper functions called by a templrx component are compiled too.
+See `go-subset` for what they may use.
 
 ## Performance
 

@@ -3,7 +3,7 @@ description: Read when adding templrx to a project that already uses templ, or w
 ---
 # Getting started
 
-Requirements: Go 1.26+, templ v0.3.1070.
+Requirements: Go 1.26+, templ v0.3.1118.
 
 ## 1. Add the module and the CLI
 
@@ -26,7 +26,8 @@ templ Layout() {
 }
 ```
 
-`Head` also emits the Turbo meta tags that keep component state across form round trips.
+`Head` also emits the Turbo meta tags that keep the state of templrx components across form
+round trips.
 
 ## 3. Write a component
 
@@ -55,7 +56,8 @@ Serve `./static/templrx.gen.js` with your existing static file setup (`http.File
 //go:generate go tool templrx generate -o ./static
 ```
 
-`templrx generate` instruments `*_templ.go` in place. Do not run `templ generate --watch` alongside
+`templrx generate` binds `*_templ.go` in place (adds the code that connects them to the client
+side). Do not run `templ generate --watch` alongside
 it; use `templrx dev` instead (see `cli`).
 
 ## Example

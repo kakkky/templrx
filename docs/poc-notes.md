@@ -27,6 +27,11 @@ Everything here is open to change.
 - Ownership model: plain templ (server), components (Go in the browser, from props and state),
   slots (server-owned regions inside components), Externals (TypeScript). A component never
   re-renders slot or External contents.
+- (Since changed: the API below was reworked after the PoC. `Persist` is now
+  `PersistedState(key, initial)` in `localStorage`, Slots are placed with `@slot` and keyed with
+  `slot.Key(k)`, `External` is now `{{ templrx.Impl(src) }}` without children, `Rerender` sends only
+  name and props through a custom `rerender` action (no `data-rx-keep`), and `Frame` / `LazyFrame`
+  were removed in favor of hotwire-go's `turbo.Frame`. See `docs/tasks.md` on main.)
 - `NewSlot[K](id)` defines a slot once as a typed value shared by templ and handlers. `SlotKey(s, k)`
   turns a key into the element id `<slot id>-<k>`, so ids are never written by hand, keys are type
   checked, and ids from different slots cannot collide. `SlotKey` is deliberately not called `Key`:

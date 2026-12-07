@@ -1,11 +1,12 @@
 ---
-description: Read when a component or a helper it calls fails to compile, or before writing Go that runs in the browser - supported types, statements, packages, and semantic differences.
+description: Read when a templrx component or a helper it calls fails to compile, or before writing Go that runs on the client side - supported types, statements, packages, and semantic differences.
 ---
-# Go in the browser
+# Go on the client side
 
-Only code reached from components that run in the browser is compiled: the component functions,
-the templ components and Go functions they call, methods on types of your module, and
-package-level variables they read.
+Only code reached from templrx components is compiled: the templrx components (functions and
+methods), the templ components and Go functions they call, methods on types of your module, and
+package-level variables they read. A struct of your module passed as a prop is a plain object, and
+its methods are compiled as functions.
 
 ## Supported
 
@@ -17,7 +18,7 @@ package-level variables they read.
   `math`, `unicode/utf8`, `context`, templ, templrx.
 
 Using anything else is a compile error with its position, e.g.
-`strings.Cut is not supported in browser components`.
+`strings.Cut is not supported in templrx components`.
 
 Methods of `webapi` interfaces are not compiled: they become the browser's property reads, property
 writes, and method calls. Type assertions to `webapi` interfaces check the browser object's type.

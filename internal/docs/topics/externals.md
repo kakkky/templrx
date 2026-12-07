@@ -1,19 +1,24 @@
 ---
-description: Read when a component needs TypeScript or a JS library - templrx.External, the generated props types, defineExternal and its lifecycle.
+description: Read when a component needs TypeScript or a JS library - external components (templrx.Impl), the generated props types, defineExternal and its lifecycle.
 ---
-# Externals
+# External components
 
-An External is a component implemented in TypeScript.
+An external component is a templ component implemented in TypeScript.
 
 ## 1. Declare it in templ
 
 ```templ
 templ ProgressRing(done int, total int) {
-	@templrx.External("./progress_ring.ts")
+	{{ templrx.Impl("./progress_ring.ts") }}
 }
 ```
 
-The function arguments are the props. The path is relative to the .templ file.
+`templrx.Impl` is a statement: it makes the enclosing templ component an external component. The
+arguments are the props, passed by name. The path is relative to the .templ file.
+
+The TypeScript implementation makes all the contents. Anything else in the templ component
+(elements, children, `State`, `OnClick`, ...) is not rendered; the server writes only an empty
+`<templrx-external-component>` element.
 
 ## 2. Generate
 
@@ -25,7 +30,7 @@ import { defineExternal } from "templrx";
 import type { ProgressRing } from "templrx:types";
 
 export default defineExternal<ProgressRing>((host, props, { onUpdate, onUnmount }) => {
-	// TODO: implement ProgressRing.
+	// TODO: implement ProgressRing. Make the contents of host.
 });
 ```
 
@@ -35,27 +40,24 @@ Type mapping: string → string, numbers → number, bool → boolean, `[]T` →
 
 ## 3. Implement it
 
-- The setup function runs once when the External appears (mount).
+- The setup function runs once when the external component appears (mount). `host` is its
+  element; put the contents in it.
 - `props` always holds the latest values.
 - `onUpdate(prev => …)` runs when non-function props change.
 - `onUnmount(() => …)` runs when it leaves the page.
-- Calling a func prop (a Go closure) runs Go code and re-renders the component that passed it.
+- Calling a func prop (a Go closure) runs Go code and re-renders the templrx component that passed
+  it.
 
-## Children
+## Roots and children
 
-```templ
-templ Tooltip(text string) {
-	@templrx.External("./tooltip.ts") {
-		{ children... }
-	}
-}
-```
+- As a child of a templrx component, an external component gets its props from the parent on the
+  client side, so it can take funcs.
+- As a root (outside any templrx component, or in a Slot), its props are sent from the server as
+  JSON, so they cannot include funcs. `templrx generate` reports a func passed there.
 
-- Without children, the contents of `host` belong to TypeScript and are never morphed.
-- With children, Go renders them inside `host` (`display: contents`); attach behavior to
-  `host.firstElementChild` and do not rewrite them.
+To add behavior to elements rendered by Go, write a templrx component instead.
 
 ## npm packages
 
 Install with npm / pnpm / bun into `node_modules`; esbuild resolves imports from there when
-bundling. Projects without Externals need no Node.
+bundling. Projects without external components need no Node.
