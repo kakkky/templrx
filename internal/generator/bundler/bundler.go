@@ -1,11 +1,12 @@
-// Package bundler bundles the compiled components, the browser runtime, Turbo,
-// and the TypeScript of Externals into a single ES module with esbuild.
+// Package bundler bundles the compiled templrx components, the client-side
+// runtime, Turbo, and the TypeScript implementations of external components
+// into a single ES module with esbuild.
 //
 // The entry point is the compiled components, kept in memory as the virtual
 // module "templrx:components". Imports starting with "templrx" are resolved
 // here: the runtime, shims, and Turbo are the JS files next to this file
-// (embedded by modules.go), and "templrx-src:" paths point to the TypeScript of
-// Externals in the module.
+// (embedded by modules.go), and "templrx-src:" paths point to the TypeScript
+// implementations of external components in the module.
 package bundler
 
 import (

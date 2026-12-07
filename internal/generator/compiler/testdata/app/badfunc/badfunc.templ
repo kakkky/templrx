@@ -1,0 +1,31 @@
+package badfunc
+
+import "github.com/kakkky/templrx"
+
+var Items = templrx.NewSlot[int]("items")
+
+templ Editor(onChange func(v string)) {
+	{{ templrx.Impl("./editor.ts") }}
+}
+
+templ Item(onRemove func()) {
+	{{ n := templrx.State(0) }}
+	<button { templrx.OnClick(func() { n++; onRemove() })... }>x</button>
+}
+
+templ Page() {
+	@Editor(func(v string) {})
+}
+
+templ List() {
+	{{ n := templrx.State(0) }}
+	<b>{ n }</b>
+	@Items {
+		@Item(func() {})
+	}
+	@Item(func() { n++ })
+}
+
+templ Forward(onChange func(v string)) {
+	@Editor(onChange)
+}

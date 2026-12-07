@@ -5,670 +5,671 @@ package templrx
 import (
 	"github.com/a-h/templ"
 
+	"github.com/kakkky/templrx/internal/event"
 	"github.com/kakkky/templrx/webapi"
 )
 
 // OnAbort handles the "abort" event (webapi.Event).
 func OnAbort[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("abort")
+	return event.Attr("abort")
 }
 
 // OnAnimationCancel handles the "animationcancel" event (webapi.AnimationEvent).
 func OnAnimationCancel[F func() | func(webapi.AnimationEvent)](handler F) templ.Attributes {
-	return eventAttr("animationcancel")
+	return event.Attr("animationcancel")
 }
 
 // OnAnimationEnd handles the "animationend" event (webapi.AnimationEvent).
 func OnAnimationEnd[F func() | func(webapi.AnimationEvent)](handler F) templ.Attributes {
-	return eventAttr("animationend")
+	return event.Attr("animationend")
 }
 
 // OnAnimationIteration handles the "animationiteration" event (webapi.AnimationEvent).
 func OnAnimationIteration[F func() | func(webapi.AnimationEvent)](handler F) templ.Attributes {
-	return eventAttr("animationiteration")
+	return event.Attr("animationiteration")
 }
 
 // OnAnimationStart handles the "animationstart" event (webapi.AnimationEvent).
 func OnAnimationStart[F func() | func(webapi.AnimationEvent)](handler F) templ.Attributes {
-	return eventAttr("animationstart")
+	return event.Attr("animationstart")
 }
 
 // OnAuxClick handles the "auxclick" event (webapi.PointerEvent).
 func OnAuxClick[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("auxclick")
+	return event.Attr("auxclick")
 }
 
 // OnBeforeInput handles the "beforeinput" event (webapi.InputEvent).
 func OnBeforeInput[F func() | func(webapi.InputEvent)](handler F) templ.Attributes {
-	return eventAttr("beforeinput")
+	return event.Attr("beforeinput")
 }
 
 // OnBeforeMatch handles the "beforematch" event (webapi.Event).
 func OnBeforeMatch[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("beforematch")
+	return event.Attr("beforematch")
 }
 
 // OnBeforeToggle handles the "beforetoggle" event (webapi.ToggleEvent).
 func OnBeforeToggle[F func() | func(webapi.ToggleEvent)](handler F) templ.Attributes {
-	return eventAttr("beforetoggle")
+	return event.Attr("beforetoggle")
 }
 
 // OnBeforeXRSelect handles the "beforexrselect" event (webapi.XRSessionEvent).
 func OnBeforeXRSelect[F func() | func(webapi.XRSessionEvent)](handler F) templ.Attributes {
-	return eventAttr("beforexrselect")
+	return event.Attr("beforexrselect")
 }
 
 // OnBegin handles the "begin" event (webapi.TimeEvent).
 func OnBegin[F func() | func(webapi.TimeEvent)](handler F) templ.Attributes {
-	return eventAttr("begin")
+	return event.Attr("begin")
 }
 
 // OnBlur handles the "blur" event (webapi.FocusEvent).
 func OnBlur[F func() | func(webapi.FocusEvent)](handler F) templ.Attributes {
-	return eventAttr("blur")
+	return event.Attr("blur")
 }
 
 // OnCanPlay handles the "canplay" event (webapi.Event).
 func OnCanPlay[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("canplay")
+	return event.Attr("canplay")
 }
 
 // OnCanPlayThrough handles the "canplaythrough" event (webapi.Event).
 func OnCanPlayThrough[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("canplaythrough")
+	return event.Attr("canplaythrough")
 }
 
 // OnCancel handles the "cancel" event (webapi.Event).
 func OnCancel[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("cancel")
+	return event.Attr("cancel")
 }
 
 // OnChange handles the "change" event (webapi.Event).
 func OnChange[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("change")
+	return event.Attr("change")
 }
 
 // OnClick handles the "click" event (webapi.PointerEvent).
 func OnClick[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("click")
+	return event.Attr("click")
 }
 
 // OnClose handles the "close" event (webapi.Event).
 func OnClose[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("close")
+	return event.Attr("close")
 }
 
 // OnCommand handles the "command" event (webapi.CommandEvent).
 func OnCommand[F func() | func(webapi.CommandEvent)](handler F) templ.Attributes {
-	return eventAttr("command")
+	return event.Attr("command")
 }
 
 // OnCompositionEnd handles the "compositionend" event (webapi.CompositionEvent).
 func OnCompositionEnd[F func() | func(webapi.CompositionEvent)](handler F) templ.Attributes {
-	return eventAttr("compositionend")
+	return event.Attr("compositionend")
 }
 
 // OnCompositionStart handles the "compositionstart" event (webapi.CompositionEvent).
 func OnCompositionStart[F func() | func(webapi.CompositionEvent)](handler F) templ.Attributes {
-	return eventAttr("compositionstart")
+	return event.Attr("compositionstart")
 }
 
 // OnCompositionUpdate handles the "compositionupdate" event (webapi.CompositionEvent).
 func OnCompositionUpdate[F func() | func(webapi.CompositionEvent)](handler F) templ.Attributes {
-	return eventAttr("compositionupdate")
+	return event.Attr("compositionupdate")
 }
 
 // OnContentVisibilityAutoStateChange handles the "contentvisibilityautostatechange" event (webapi.ContentVisibilityAutoStateChangeEvent).
 func OnContentVisibilityAutoStateChange[F func() | func(webapi.ContentVisibilityAutoStateChangeEvent)](handler F) templ.Attributes {
-	return eventAttr("contentvisibilityautostatechange")
+	return event.Attr("contentvisibilityautostatechange")
 }
 
 // OnContextLost handles the "contextlost" event (webapi.Event).
 func OnContextLost[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("contextlost")
+	return event.Attr("contextlost")
 }
 
 // OnContextMenu handles the "contextmenu" event (webapi.PointerEvent).
 func OnContextMenu[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("contextmenu")
+	return event.Attr("contextmenu")
 }
 
 // OnContextRestored handles the "contextrestored" event (webapi.Event).
 func OnContextRestored[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("contextrestored")
+	return event.Attr("contextrestored")
 }
 
 // OnCopy handles the "copy" event (webapi.ClipboardEvent).
 func OnCopy[F func() | func(webapi.ClipboardEvent)](handler F) templ.Attributes {
-	return eventAttr("copy")
+	return event.Attr("copy")
 }
 
 // OnCueChange handles the "cuechange" event (webapi.Event).
 func OnCueChange[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("cuechange")
+	return event.Attr("cuechange")
 }
 
 // OnCut handles the "cut" event (webapi.ClipboardEvent).
 func OnCut[F func() | func(webapi.ClipboardEvent)](handler F) templ.Attributes {
-	return eventAttr("cut")
+	return event.Attr("cut")
 }
 
 // OnDOMActivate handles the "DOMActivate" event (webapi.UIEvent).
 func OnDOMActivate[F func() | func(webapi.UIEvent)](handler F) templ.Attributes {
-	return eventAttr("DOMActivate")
+	return event.Attr("DOMActivate")
 }
 
 // OnDOMFocusIn handles the "DOMFocusIn" event (webapi.FocusEvent).
 func OnDOMFocusIn[F func() | func(webapi.FocusEvent)](handler F) templ.Attributes {
-	return eventAttr("DOMFocusIn")
+	return event.Attr("DOMFocusIn")
 }
 
 // OnDOMFocusOut handles the "DOMFocusOut" event (webapi.FocusEvent).
 func OnDOMFocusOut[F func() | func(webapi.FocusEvent)](handler F) templ.Attributes {
-	return eventAttr("DOMFocusOut")
+	return event.Attr("DOMFocusOut")
 }
 
 // OnDblClick handles the "dblclick" event (webapi.MouseEvent).
 func OnDblClick[F func() | func(webapi.MouseEvent)](handler F) templ.Attributes {
-	return eventAttr("dblclick")
+	return event.Attr("dblclick")
 }
 
 // OnDrag handles the "drag" event (webapi.DragEvent).
 func OnDrag[F func() | func(webapi.DragEvent)](handler F) templ.Attributes {
-	return eventAttr("drag")
+	return event.Attr("drag")
 }
 
 // OnDragEnd handles the "dragend" event (webapi.DragEvent).
 func OnDragEnd[F func() | func(webapi.DragEvent)](handler F) templ.Attributes {
-	return eventAttr("dragend")
+	return event.Attr("dragend")
 }
 
 // OnDragEnter handles the "dragenter" event (webapi.DragEvent).
 func OnDragEnter[F func() | func(webapi.DragEvent)](handler F) templ.Attributes {
-	return eventAttr("dragenter")
+	return event.Attr("dragenter")
 }
 
 // OnDragLeave handles the "dragleave" event (webapi.DragEvent).
 func OnDragLeave[F func() | func(webapi.DragEvent)](handler F) templ.Attributes {
-	return eventAttr("dragleave")
+	return event.Attr("dragleave")
 }
 
 // OnDragOver handles the "dragover" event (webapi.DragEvent).
 func OnDragOver[F func() | func(webapi.DragEvent)](handler F) templ.Attributes {
-	return eventAttr("dragover")
+	return event.Attr("dragover")
 }
 
 // OnDragStart handles the "dragstart" event (webapi.DragEvent).
 func OnDragStart[F func() | func(webapi.DragEvent)](handler F) templ.Attributes {
-	return eventAttr("dragstart")
+	return event.Attr("dragstart")
 }
 
 // OnDrop handles the "drop" event (webapi.DragEvent).
 func OnDrop[F func() | func(webapi.DragEvent)](handler F) templ.Attributes {
-	return eventAttr("drop")
+	return event.Attr("drop")
 }
 
 // OnDurationChange handles the "durationchange" event (webapi.Event).
 func OnDurationChange[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("durationchange")
+	return event.Attr("durationchange")
 }
 
 // OnEmptied handles the "emptied" event (webapi.Event).
 func OnEmptied[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("emptied")
+	return event.Attr("emptied")
 }
 
 // OnEncrypted handles the "encrypted" event (webapi.MediaEncryptedEvent).
 func OnEncrypted[F func() | func(webapi.MediaEncryptedEvent)](handler F) templ.Attributes {
-	return eventAttr("encrypted")
+	return event.Attr("encrypted")
 }
 
 // OnEnd handles the "end" event (webapi.TimeEvent).
 func OnEnd[F func() | func(webapi.TimeEvent)](handler F) templ.Attributes {
-	return eventAttr("end")
+	return event.Attr("end")
 }
 
 // OnEnded handles the "ended" event (webapi.Event).
 func OnEnded[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("ended")
+	return event.Attr("ended")
 }
 
 // OnEnterPictureInPicture handles the "enterpictureinpicture" event (webapi.PictureInPictureEvent).
 func OnEnterPictureInPicture[F func() | func(webapi.PictureInPictureEvent)](handler F) templ.Attributes {
-	return eventAttr("enterpictureinpicture")
+	return event.Attr("enterpictureinpicture")
 }
 
 // OnError handles the "error" event (webapi.Event).
 func OnError[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("error")
+	return event.Attr("error")
 }
 
 // OnFencedTreeClick handles the "fencedtreeclick" event (webapi.Event).
 func OnFencedTreeClick[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("fencedtreeclick")
+	return event.Attr("fencedtreeclick")
 }
 
 // OnFocus handles the "focus" event (webapi.FocusEvent).
 func OnFocus[F func() | func(webapi.FocusEvent)](handler F) templ.Attributes {
-	return eventAttr("focus")
+	return event.Attr("focus")
 }
 
 // OnFocusIn handles the "focusin" event (webapi.FocusEvent).
 func OnFocusIn[F func() | func(webapi.FocusEvent)](handler F) templ.Attributes {
-	return eventAttr("focusin")
+	return event.Attr("focusin")
 }
 
 // OnFocusOut handles the "focusout" event (webapi.FocusEvent).
 func OnFocusOut[F func() | func(webapi.FocusEvent)](handler F) templ.Attributes {
-	return eventAttr("focusout")
+	return event.Attr("focusout")
 }
 
 // OnFormData handles the "formdata" event (webapi.FormDataEvent).
 func OnFormData[F func() | func(webapi.FormDataEvent)](handler F) templ.Attributes {
-	return eventAttr("formdata")
+	return event.Attr("formdata")
 }
 
 // OnFullscreenChange handles the "fullscreenchange" event (webapi.Event).
 func OnFullscreenChange[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("fullscreenchange")
+	return event.Attr("fullscreenchange")
 }
 
 // OnFullscreenError handles the "fullscreenerror" event (webapi.Event).
 func OnFullscreenError[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("fullscreenerror")
+	return event.Attr("fullscreenerror")
 }
 
 // OnGotPointerCapture handles the "gotpointercapture" event (webapi.PointerEvent).
 func OnGotPointerCapture[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("gotpointercapture")
+	return event.Attr("gotpointercapture")
 }
 
 // OnInput handles the "input" event (webapi.InputEvent).
 func OnInput[F func() | func(webapi.InputEvent)](handler F) templ.Attributes {
-	return eventAttr("input")
+	return event.Attr("input")
 }
 
 // OnInstallResult handles the "installresult" event (webapi.InstallResultEvent).
 func OnInstallResult[F func() | func(webapi.InstallResultEvent)](handler F) templ.Attributes {
-	return eventAttr("installresult")
+	return event.Attr("installresult")
 }
 
 // OnInvalid handles the "invalid" event (webapi.Event).
 func OnInvalid[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("invalid")
+	return event.Attr("invalid")
 }
 
 // OnKeyDown handles the "keydown" event (webapi.KeyboardEvent).
 func OnKeyDown[F func() | func(webapi.KeyboardEvent)](handler F) templ.Attributes {
-	return eventAttr("keydown")
+	return event.Attr("keydown")
 }
 
 // OnKeyPress handles the "keypress" event (webapi.KeyboardEvent).
 func OnKeyPress[F func() | func(webapi.KeyboardEvent)](handler F) templ.Attributes {
-	return eventAttr("keypress")
+	return event.Attr("keypress")
 }
 
 // OnKeyUp handles the "keyup" event (webapi.KeyboardEvent).
 func OnKeyUp[F func() | func(webapi.KeyboardEvent)](handler F) templ.Attributes {
-	return eventAttr("keyup")
+	return event.Attr("keyup")
 }
 
 // OnLeavePictureInPicture handles the "leavepictureinpicture" event (webapi.PictureInPictureEvent).
 func OnLeavePictureInPicture[F func() | func(webapi.PictureInPictureEvent)](handler F) templ.Attributes {
-	return eventAttr("leavepictureinpicture")
+	return event.Attr("leavepictureinpicture")
 }
 
 // OnLoad handles the "load" event (webapi.Event).
 func OnLoad[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("load")
+	return event.Attr("load")
 }
 
 // OnLoadStart handles the "loadstart" event (webapi.Event).
 func OnLoadStart[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("loadstart")
+	return event.Attr("loadstart")
 }
 
 // OnLoadedData handles the "loadeddata" event (webapi.Event).
 func OnLoadedData[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("loadeddata")
+	return event.Attr("loadeddata")
 }
 
 // OnLoadedMetadata handles the "loadedmetadata" event (webapi.Event).
 func OnLoadedMetadata[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("loadedmetadata")
+	return event.Attr("loadedmetadata")
 }
 
 // OnLocation handles the "location" event (webapi.Event).
 func OnLocation[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("location")
+	return event.Attr("location")
 }
 
 // OnLostPointerCapture handles the "lostpointercapture" event (webapi.PointerEvent).
 func OnLostPointerCapture[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("lostpointercapture")
+	return event.Attr("lostpointercapture")
 }
 
 // OnMessage handles the "message" event (webapi.MessageEvent).
 func OnMessage[F func() | func(webapi.MessageEvent)](handler F) templ.Attributes {
-	return eventAttr("message")
+	return event.Attr("message")
 }
 
 // OnMessageError handles the "messageerror" event (webapi.MessageEvent).
 func OnMessageError[F func() | func(webapi.MessageEvent)](handler F) templ.Attributes {
-	return eventAttr("messageerror")
+	return event.Attr("messageerror")
 }
 
 // OnMouseDown handles the "mousedown" event (webapi.MouseEvent).
 func OnMouseDown[F func() | func(webapi.MouseEvent)](handler F) templ.Attributes {
-	return eventAttr("mousedown")
+	return event.Attr("mousedown")
 }
 
 // OnMouseEnter handles the "mouseenter" event (webapi.MouseEvent).
 func OnMouseEnter[F func() | func(webapi.MouseEvent)](handler F) templ.Attributes {
-	return eventAttr("mouseenter")
+	return event.Attr("mouseenter")
 }
 
 // OnMouseLeave handles the "mouseleave" event (webapi.MouseEvent).
 func OnMouseLeave[F func() | func(webapi.MouseEvent)](handler F) templ.Attributes {
-	return eventAttr("mouseleave")
+	return event.Attr("mouseleave")
 }
 
 // OnMouseMove handles the "mousemove" event (webapi.MouseEvent).
 func OnMouseMove[F func() | func(webapi.MouseEvent)](handler F) templ.Attributes {
-	return eventAttr("mousemove")
+	return event.Attr("mousemove")
 }
 
 // OnMouseOut handles the "mouseout" event (webapi.MouseEvent).
 func OnMouseOut[F func() | func(webapi.MouseEvent)](handler F) templ.Attributes {
-	return eventAttr("mouseout")
+	return event.Attr("mouseout")
 }
 
 // OnMouseOver handles the "mouseover" event (webapi.MouseEvent).
 func OnMouseOver[F func() | func(webapi.MouseEvent)](handler F) templ.Attributes {
-	return eventAttr("mouseover")
+	return event.Attr("mouseover")
 }
 
 // OnMouseUp handles the "mouseup" event (webapi.MouseEvent).
 func OnMouseUp[F func() | func(webapi.MouseEvent)](handler F) templ.Attributes {
-	return eventAttr("mouseup")
+	return event.Attr("mouseup")
 }
 
 // OnNavBeforeFocus handles the "navbeforefocus" event (webapi.NavigationEvent).
 func OnNavBeforeFocus[F func() | func(webapi.NavigationEvent)](handler F) templ.Attributes {
-	return eventAttr("navbeforefocus")
+	return event.Attr("navbeforefocus")
 }
 
 // OnNavNoTarget handles the "navnotarget" event (webapi.NavigationEvent).
 func OnNavNoTarget[F func() | func(webapi.NavigationEvent)](handler F) templ.Attributes {
-	return eventAttr("navnotarget")
+	return event.Attr("navnotarget")
 }
 
 // OnPaste handles the "paste" event (webapi.ClipboardEvent).
 func OnPaste[F func() | func(webapi.ClipboardEvent)](handler F) templ.Attributes {
-	return eventAttr("paste")
+	return event.Attr("paste")
 }
 
 // OnPause handles the "pause" event (webapi.Event).
 func OnPause[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("pause")
+	return event.Attr("pause")
 }
 
 // OnPlay handles the "play" event (webapi.Event).
 func OnPlay[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("play")
+	return event.Attr("play")
 }
 
 // OnPlaying handles the "playing" event (webapi.Event).
 func OnPlaying[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("playing")
+	return event.Attr("playing")
 }
 
 // OnPointerCancel handles the "pointercancel" event (webapi.PointerEvent).
 func OnPointerCancel[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("pointercancel")
+	return event.Attr("pointercancel")
 }
 
 // OnPointerDown handles the "pointerdown" event (webapi.PointerEvent).
 func OnPointerDown[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("pointerdown")
+	return event.Attr("pointerdown")
 }
 
 // OnPointerEnter handles the "pointerenter" event (webapi.PointerEvent).
 func OnPointerEnter[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("pointerenter")
+	return event.Attr("pointerenter")
 }
 
 // OnPointerLeave handles the "pointerleave" event (webapi.PointerEvent).
 func OnPointerLeave[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("pointerleave")
+	return event.Attr("pointerleave")
 }
 
 // OnPointerMove handles the "pointermove" event (webapi.PointerEvent).
 func OnPointerMove[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("pointermove")
+	return event.Attr("pointermove")
 }
 
 // OnPointerOut handles the "pointerout" event (webapi.PointerEvent).
 func OnPointerOut[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("pointerout")
+	return event.Attr("pointerout")
 }
 
 // OnPointerOver handles the "pointerover" event (webapi.PointerEvent).
 func OnPointerOver[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("pointerover")
+	return event.Attr("pointerover")
 }
 
 // OnPointerRawUpdate handles the "pointerrawupdate" event (webapi.PointerEvent).
 func OnPointerRawUpdate[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("pointerrawupdate")
+	return event.Attr("pointerrawupdate")
 }
 
 // OnPointerUp handles the "pointerup" event (webapi.PointerEvent).
 func OnPointerUp[F func() | func(webapi.PointerEvent)](handler F) templ.Attributes {
-	return eventAttr("pointerup")
+	return event.Attr("pointerup")
 }
 
 // OnProgress handles the "progress" event (webapi.Event).
 func OnProgress[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("progress")
+	return event.Attr("progress")
 }
 
 // OnPromptAction handles the "promptaction" event (webapi.Event).
 func OnPromptAction[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("promptaction")
+	return event.Attr("promptaction")
 }
 
 // OnPromptDismiss handles the "promptdismiss" event (webapi.Event).
 func OnPromptDismiss[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("promptdismiss")
+	return event.Attr("promptdismiss")
 }
 
 // OnRateChange handles the "ratechange" event (webapi.Event).
 func OnRateChange[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("ratechange")
+	return event.Attr("ratechange")
 }
 
 // OnRepeat handles the "repeat" event (webapi.TimeEvent).
 func OnRepeat[F func() | func(webapi.TimeEvent)](handler F) templ.Attributes {
-	return eventAttr("repeat")
+	return event.Attr("repeat")
 }
 
 // OnReset handles the "reset" event (webapi.Event).
 func OnReset[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("reset")
+	return event.Attr("reset")
 }
 
 // OnResize handles the "resize" event (webapi.Event).
 func OnResize[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("resize")
+	return event.Attr("resize")
 }
 
 // OnScroll handles the "scroll" event (webapi.Event).
 func OnScroll[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("scroll")
+	return event.Attr("scroll")
 }
 
 // OnScrollEnd handles the "scrollend" event (webapi.Event).
 func OnScrollEnd[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("scrollend")
+	return event.Attr("scrollend")
 }
 
 // OnSecurityPolicyViolation handles the "securitypolicyviolation" event (webapi.SecurityPolicyViolationEvent).
 func OnSecurityPolicyViolation[F func() | func(webapi.SecurityPolicyViolationEvent)](handler F) templ.Attributes {
-	return eventAttr("securitypolicyviolation")
+	return event.Attr("securitypolicyviolation")
 }
 
 // OnSeeked handles the "seeked" event (webapi.Event).
 func OnSeeked[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("seeked")
+	return event.Attr("seeked")
 }
 
 // OnSeeking handles the "seeking" event (webapi.Event).
 func OnSeeking[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("seeking")
+	return event.Attr("seeking")
 }
 
 // OnSelect handles the "select" event (webapi.Event).
 func OnSelect[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("select")
+	return event.Attr("select")
 }
 
 // OnSelectStart handles the "selectstart" event (webapi.Event).
 func OnSelectStart[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("selectstart")
+	return event.Attr("selectstart")
 }
 
 // OnSelectionChange handles the "selectionchange" event (webapi.Event).
 func OnSelectionChange[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("selectionchange")
+	return event.Attr("selectionchange")
 }
 
 // OnSlotChange handles the "slotchange" event (webapi.Event).
 func OnSlotChange[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("slotchange")
+	return event.Attr("slotchange")
 }
 
 // OnStalled handles the "stalled" event (webapi.Event).
 func OnStalled[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("stalled")
+	return event.Attr("stalled")
 }
 
 // OnStream handles the "stream" event (webapi.Event).
 func OnStream[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("stream")
+	return event.Attr("stream")
 }
 
 // OnSubmit handles the "submit" event (webapi.SubmitEvent).
 func OnSubmit[F func() | func(webapi.SubmitEvent)](handler F) templ.Attributes {
-	return eventAttr("submit")
+	return event.Attr("submit")
 }
 
 // OnSuspend handles the "suspend" event (webapi.Event).
 func OnSuspend[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("suspend")
+	return event.Attr("suspend")
 }
 
 // OnTextInput handles the "textInput" event (webapi.TextEvent).
 func OnTextInput[F func() | func(webapi.TextEvent)](handler F) templ.Attributes {
-	return eventAttr("textInput")
+	return event.Attr("textInput")
 }
 
 // OnTimeUpdate handles the "timeupdate" event (webapi.Event).
 func OnTimeUpdate[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("timeupdate")
+	return event.Attr("timeupdate")
 }
 
 // OnToggle handles the "toggle" event (webapi.ToggleEvent).
 func OnToggle[F func() | func(webapi.ToggleEvent)](handler F) templ.Attributes {
-	return eventAttr("toggle")
+	return event.Attr("toggle")
 }
 
 // OnTouchCancel handles the "touchcancel" event (webapi.TouchEvent).
 func OnTouchCancel[F func() | func(webapi.TouchEvent)](handler F) templ.Attributes {
-	return eventAttr("touchcancel")
+	return event.Attr("touchcancel")
 }
 
 // OnTouchEnd handles the "touchend" event (webapi.TouchEvent).
 func OnTouchEnd[F func() | func(webapi.TouchEvent)](handler F) templ.Attributes {
-	return eventAttr("touchend")
+	return event.Attr("touchend")
 }
 
 // OnTouchMove handles the "touchmove" event (webapi.TouchEvent).
 func OnTouchMove[F func() | func(webapi.TouchEvent)](handler F) templ.Attributes {
-	return eventAttr("touchmove")
+	return event.Attr("touchmove")
 }
 
 // OnTouchStart handles the "touchstart" event (webapi.TouchEvent).
 func OnTouchStart[F func() | func(webapi.TouchEvent)](handler F) templ.Attributes {
-	return eventAttr("touchstart")
+	return event.Attr("touchstart")
 }
 
 // OnTrack handles the "track" event (webapi.Event).
 func OnTrack[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("track")
+	return event.Attr("track")
 }
 
 // OnTransitionCancel handles the "transitioncancel" event (webapi.TransitionEvent).
 func OnTransitionCancel[F func() | func(webapi.TransitionEvent)](handler F) templ.Attributes {
-	return eventAttr("transitioncancel")
+	return event.Attr("transitioncancel")
 }
 
 // OnTransitionEnd handles the "transitionend" event (webapi.TransitionEvent).
 func OnTransitionEnd[F func() | func(webapi.TransitionEvent)](handler F) templ.Attributes {
-	return eventAttr("transitionend")
+	return event.Attr("transitionend")
 }
 
 // OnTransitionRun handles the "transitionrun" event (webapi.TransitionEvent).
 func OnTransitionRun[F func() | func(webapi.TransitionEvent)](handler F) templ.Attributes {
-	return eventAttr("transitionrun")
+	return event.Attr("transitionrun")
 }
 
 // OnTransitionStart handles the "transitionstart" event (webapi.TransitionEvent).
 func OnTransitionStart[F func() | func(webapi.TransitionEvent)](handler F) templ.Attributes {
-	return eventAttr("transitionstart")
+	return event.Attr("transitionstart")
 }
 
 // OnUnload handles the "unload" event (webapi.Event).
 func OnUnload[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("unload")
+	return event.Attr("unload")
 }
 
 // OnValidationStatusChange handles the "validationstatuschange" event (webapi.Event).
 func OnValidationStatusChange[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("validationstatuschange")
+	return event.Attr("validationstatuschange")
 }
 
 // OnVolumeChange handles the "volumechange" event (webapi.Event).
 func OnVolumeChange[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("volumechange")
+	return event.Attr("volumechange")
 }
 
 // OnWaiting handles the "waiting" event (webapi.Event).
 func OnWaiting[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("waiting")
+	return event.Attr("waiting")
 }
 
 // OnWaitingForKey handles the "waitingforkey" event (webapi.Event).
 func OnWaitingForKey[F func() | func(webapi.Event)](handler F) templ.Attributes {
-	return eventAttr("waitingforkey")
+	return event.Attr("waitingforkey")
 }
 
 // OnWebGLContextCreationError handles the "webglcontextcreationerror" event (webapi.WebGLContextEvent).
 func OnWebGLContextCreationError[F func() | func(webapi.WebGLContextEvent)](handler F) templ.Attributes {
-	return eventAttr("webglcontextcreationerror")
+	return event.Attr("webglcontextcreationerror")
 }
 
 // OnWebGLContextLost handles the "webglcontextlost" event (webapi.WebGLContextEvent).
 func OnWebGLContextLost[F func() | func(webapi.WebGLContextEvent)](handler F) templ.Attributes {
-	return eventAttr("webglcontextlost")
+	return event.Attr("webglcontextlost")
 }
 
 // OnWebGLContextRestored handles the "webglcontextrestored" event (webapi.WebGLContextEvent).
 func OnWebGLContextRestored[F func() | func(webapi.WebGLContextEvent)](handler F) templ.Attributes {
-	return eventAttr("webglcontextrestored")
+	return event.Attr("webglcontextrestored")
 }
 
 // OnWheel handles the "wheel" event (webapi.WheelEvent).
 func OnWheel[F func() | func(webapi.WheelEvent)](handler F) templ.Attributes {
-	return eventAttr("wheel")
+	return event.Attr("wheel")
 }

@@ -1,7 +1,9 @@
 // Command webapigen generates the browser API bindings of templrx from the
 // Web IDL and event data in data/ (from the W3C webref project):
 //
-//   - webapi/webapi_gen.go: the Go interfaces of package webapi
+//   - webapi/event_gen.go: the Go interfaces of the events in package webapi
+//   - webapi/element_gen.go: the Go interfaces of the elements (and Node and
+//     EventTarget) in package webapi
 //   - event_handler_gen.go: the OnXxx functions of package templrx
 //   - internal/generator/compiler/webapi_gen.go: how compiled code reaches
 //     them in JS

@@ -13,7 +13,7 @@ type Item struct {
 
 templ Counter(start int, items []Item, tags map[string]bool) {
 	{{ count := templrx.State(start) }}
-	{{ picked := templrx.Persist(tags) }}
+	{{ picked := templrx.PersistedState("picked", tags) }}
 	<button { templrx.OnClick(func() { count = double(count) })... }>{ strconv.Itoa(count) }</button>
 	if picked["go"] {
 		<i>go</i>
@@ -25,6 +25,35 @@ templ Counter(start int, items []Item, tags map[string]bool) {
 
 templ Label(it Item) {
 	<span>{ it.Name }</span>
+}
+
+type Panel struct {
+	Title string
+}
+
+var Rows = templrx.NewSlot[int]("rows")
+
+// Toggle is a method component: the receiver comes first in the props.
+templ (p Panel) Toggle(ids []int) {
+	{{ open := templrx.State(false) }}
+	<button { templrx.OnClick(func() { open = !open })... }>{ p.Title }</button>
+	<ul>
+		@Rows {
+			for _, id := range ids {
+				<li { Rows.Key(id)... }>{ strconv.Itoa(id) }</li>
+			}
+		}
+	</ul>
+}
+
+templ Chart(values []int, onPick func(i int)) {
+	{{ templrx.Impl("./chart.ts") }}
+}
+
+templ Dashboard(values []int) {
+	{{ picked := templrx.State(0) }}
+	@Chart(values, func(i int) { picked = i })
+	<b>{ strconv.Itoa(picked) }</b>
 }
 
 func double(n int) int {

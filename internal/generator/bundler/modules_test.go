@@ -7,15 +7,15 @@ func TestShimsModule(t *testing.T) {
 	if !ok {
 		t.Fatal("templrx shim missing")
 	}
-	for _, name := range []string{"NewSlot", "Slot", "SlotKey"} {
+	for _, name := range []string{"NewSlot", "Keyed"} {
 		if !exports[name] {
-			t.Errorf("%s must be available in browser components", name)
+			t.Errorf("%s must be available in templrx components", name)
 		}
 	}
 	// Server-only APIs must be rejected by the compiler.
-	for _, name := range []string{"Frame", "LazyFrame", "Head", "Respond", "Rerender", "Append", "Prepend", "Replace", "Remove"} {
+	for _, name := range []string{"Head", "Respond", "Rerender", "Append", "Prepend", "Replace", "Remove"} {
 		if exports[name] {
-			t.Errorf("%s must not be available in browser components", name)
+			t.Errorf("%s must not be available in templrx components", name)
 		}
 	}
 	if _, _, ok := (Shims{}).Module("net/http"); ok {

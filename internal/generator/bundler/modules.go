@@ -3,8 +3,8 @@ package bundler
 // The JavaScript that ships in templrx.gen.js besides the compiled
 // components. Together it is the runtime of the compiled code:
 //
-//   - templrx.js: templrx itself (state, rendering, events, Externals, Turbo
-//     integration). User TypeScript imports it as "templrx".
+//   - templrx.js: templrx itself (state, rendering, events, external
+//     components, Turbo integration). User TypeScript imports it as "templrx".
 //   - builtin.js: Go's builtins and value semantics (len, append, ...).
 //   - shim/*.js: Go packages (fmt, strings, ...) and templ's runtime.
 //   - vendor/turbo.js: Turbo.

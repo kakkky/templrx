@@ -1,0 +1,11 @@
+package badcall
+
+import "github.com/kakkky/templrx"
+
+templ Button() {
+	<button { clickAttrs()... }>go</button>
+}
+
+func clickAttrs() templ.Attributes {
+	return templrx.OnClick(func() {})
+}

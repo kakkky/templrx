@@ -27,6 +27,46 @@ export function WithChildren(ctx, children) {
 
 export const NopComponent = { Render: () => null };
 
+// templ renders an element into a buffer from GetBuffer and then writes the
+// buffer to the enclosing writer, so that the scripts of its attributes come
+// before it. The buffer records the writes and replays them, so that the
+// runtime's buffer still tells the literal HTML apart (see WriteStatic).
+class ElementBuffer {
+	ops = [];
+	WriteStatic(x) {
+		this.ops.push([true, x]);
+	}
+	WriteString(x) {
+		this.ops.push([false, x]);
+		return [x.length, null];
+	}
+	Write(b) {
+		return this.WriteString(new TextDecoder().decode(new Uint8Array(b)));
+	}
+	WriteTo(w) {
+		let n = 0;
+		for (const [isStatic, x] of this.ops) {
+			if (isStatic && w.WriteStatic) w.WriteStatic(x);
+			else w.WriteString(x);
+			n += x.length;
+		}
+		this.ops = [];
+		return [n, null];
+	}
+}
+
+export function GetBuffer() {
+	return new ElementBuffer();
+}
+
+export function ReleaseBuffer() {}
+
+// Script templates are not supported in templrx components, so there is
+// nothing to render.
+export function RenderScriptItems() {
+	return null;
+}
+
 export function ComponentFunc(f) {
 	return { Render: (ctx, w) => f(ctx, w) };
 }
@@ -145,7 +185,7 @@ export function Classes(...classes) {
 	return CSSClasses(classes);
 }
 
-// templ `css` components are not supported in browser components; plain
+// templ `css` components are not supported in templrx components; plain
 // class strings are rendered through CSSClasses.
 export function RenderCSSItems() {
 	return null;

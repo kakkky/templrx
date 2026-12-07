@@ -3,6 +3,6 @@ package badpersist
 import "github.com/kakkky/templrx"
 
 templ Callback(onDone func()) {
-	{{ cb := templrx.Persist(onDone) }}
+	{{ cb := templrx.PersistedState("cb", onDone) }}
 	<b { templrx.OnClick(func() { cb() })... }>hi</b>
 }

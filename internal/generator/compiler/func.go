@@ -20,10 +20,10 @@ type funcCompiler struct {
 
 	names     map[types.Object]string
 	usedNames map[string]bool
-	// states are the variables declared with templrx.State or Persist; they
+	// states are the variables declared with templrx.State or PersistedState; they
 	// are JS State objects read and written through .value.
 	states map[types.Object]bool
-	// stateStmts are the statements where State and Persist may appear.
+	// stateStmts are the statements where State and PersistedState may appear.
 	stateStmts map[ast.Stmt]bool
 	frames     []*frame
 	tmp        int
@@ -257,7 +257,7 @@ func (fc *funcCompiler) stmt(s ast.Stmt) {
 			}
 			fc.line("%s%s;", s.Tok, label)
 		default:
-			fc.c.errorf(s.Pos(), "%s is not supported in browser components", s.Tok)
+			fc.c.errorf(s.Pos(), "%s is not supported in templrx components", s.Tok)
 		}
 	case *ast.LabeledStmt:
 		switch inner := s.Stmt.(type) {
@@ -273,11 +273,11 @@ func (fc *funcCompiler) stmt(s ast.Stmt) {
 		}
 	case *ast.EmptyStmt:
 	case *ast.GoStmt:
-		fc.c.errorf(s.Pos(), "goroutines are not supported in browser components yet")
+		fc.c.errorf(s.Pos(), "goroutines are not supported in templrx components yet")
 	case *ast.SendStmt, *ast.SelectStmt:
-		fc.c.errorf(s.Pos(), "channels are not supported in browser components yet")
+		fc.c.errorf(s.Pos(), "channels are not supported in templrx components yet")
 	case *ast.TypeSwitchStmt:
-		fc.c.errorf(s.Pos(), "type switches are not supported in browser components yet")
+		fc.c.errorf(s.Pos(), "type switches are not supported in templrx components yet")
 	default:
 		fc.c.errorf(s.Pos(), "unsupported statement %T", s)
 	}
@@ -420,7 +420,7 @@ func (fc *funcCompiler) rangeStmt(s *ast.RangeStmt, label string) {
 		bind(s.Key, k)
 		bind(s.Value, fc.copyIfStruct(t.Elem(), v))
 	default:
-		fc.c.errorf(s.Pos(), "range over %s is not supported in browser components", t)
+		fc.c.errorf(s.Pos(), "range over %s is not supported in templrx components", t)
 		fc.line("{")
 		fc.indent++
 	}
@@ -463,7 +463,7 @@ func (fc *funcCompiler) switchStmt(s *ast.SwitchStmt, label string) {
 		}
 		for _, st := range cc.Body {
 			if br, ok := st.(*ast.BranchStmt); ok && br.Tok == token.FALLTHROUGH {
-				fc.c.errorf(br.Pos(), "fallthrough is not supported in browser components")
+				fc.c.errorf(br.Pos(), "fallthrough is not supported in templrx components")
 			}
 		}
 		fc.block(cc.Body)
@@ -547,7 +547,7 @@ func (fc *funcCompiler) isStateCall(e ast.Expr) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	for _, name := range []string{"State", "Persist"} {
+	for _, name := range []string{"State", "PersistedState"} {
 		if isPkgFunc(fc.info, call.Fun, TemplrxPath, name) {
 			return name, true
 		}
@@ -564,24 +564,29 @@ func (fc *funcCompiler) assign(s *ast.AssignStmt) {
 				return
 			}
 			id := s.Lhs[0].(*ast.Ident)
-			init := fc.valueCopy(s.Rhs[0].(*ast.CallExpr).Args[0])
-			name := fc.define(id)
-			fc.states[fc.info.Defs[id]] = true
-			if kind == "Persist" {
-				// Persisted values are stored as JSON in sessionStorage and
+			args := s.Rhs[0].(*ast.CallExpr).Args
+			if kind == "PersistedState" {
+				// Persisted values are stored as JSON in localStorage and
 				// decoded back into their Go representation.
 				t := fc.info.TypeOf(s.Rhs[0])
 				if err := storable(t); err != nil {
-					fc.c.errorf(s.Pos(), "templrx.Persist cannot store %s: %v", t, err)
+					fc.c.errorf(s.Pos(), "templrx.PersistedState cannot store %s: %v", t, err)
 					return
 				}
 				decode := decoder(t, 0)
 				if decode == "" {
 					decode = "null"
 				}
-				fc.line("const %s = $templrx.persist(() => %s, %s);", name, init, decode)
+				key := fc.expr(args[0])
+				init := fc.valueCopy(args[1])
+				name := fc.define(id)
+				fc.states[fc.info.Defs[id]] = true
+				fc.line("const %s = $templrx.persistedState(%s, () => %s, %s);", name, key, init, decode)
 				return
 			}
+			init := fc.valueCopy(args[0])
+			name := fc.define(id)
+			fc.states[fc.info.Defs[id]] = true
 			fc.line("const %s = $templrx.state(() => %s);", name, init)
 			return
 		}
@@ -643,7 +648,7 @@ func (fc *funcCompiler) assign(s *ast.AssignStmt) {
 		case *ast.TypeAssertExpr:
 			js, ok := fc.webAPIAssertion(r, true)
 			if !ok {
-				fc.c.errorf(r.Pos(), "type assertions are only supported to webapi interfaces in browser components")
+				fc.c.errorf(r.Pos(), "type assertions are only supported to webapi interfaces in templrx components")
 				return
 			}
 			fc.declare(decls)
@@ -651,7 +656,7 @@ func (fc *funcCompiler) assign(s *ast.AssignStmt) {
 			return
 		case *ast.UnaryExpr:
 			if r.Op == token.ARROW {
-				fc.c.errorf(r.Pos(), "channels are not supported in browser components yet")
+				fc.c.errorf(r.Pos(), "channels are not supported in templrx components yet")
 				return
 			}
 		}

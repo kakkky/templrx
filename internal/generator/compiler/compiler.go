@@ -1,5 +1,5 @@
 // Package compiler compiles templ components (the Go code produced by
-// `templ generate` and instrumented by package generator) to JavaScript.
+// `templ generate` and bound by package binder) to JavaScript.
 //
 // It is not a general Go compiler. It compiles only the functions reachable
 // from components that run in the browser, maps Go values to plain JS values
@@ -13,11 +13,13 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
+	"golang.org/x/tools/go/types/typeutil"
 )
 
 // Import paths of the packages whose calls the compiler recognizes.
@@ -39,7 +41,8 @@ type Component struct {
 	Name string
 }
 
-// External is a component implemented in TypeScript.
+// External is an external component: a templ component that calls
+// templrx.Impl and is implemented in TypeScript.
 type External struct {
 	Name   string
 	Src    string // relative to the module root, slash separated
@@ -69,7 +72,7 @@ func (e *Error) Error() string {
 	return strings.Join(e.Errs, "\n")
 }
 
-// Compile compiles the browser components of pkgs. pkgs must be the packages
+// Compile compiles the templrx components of pkgs. pkgs must be the packages
 // of one module, loaded with syntax and type information.
 func Compile(pkgs []*packages.Package, shims Shims) (*Output, error) {
 	c := &compiler{
@@ -108,12 +111,17 @@ func Compile(pkgs []*packages.Package, shims Shims) (*Output, error) {
 					componentObjs = append(componentObjs, obj)
 					c.enqueue(obj)
 				}
-				if ext := c.externalDecl(p, fn); ext != nil {
+				if ext := c.externalDecl(p, f, fn); ext != nil {
 					c.externals = append(c.externals, *ext)
 					c.enqueue(p.TypesInfo.Defs[fn.Name])
 				}
 			}
 		}
+	}
+
+	for _, p := range pkgs {
+		c.checkClientSideCalls(p)
+		c.checkRootFuncProps(p)
 	}
 
 	for len(c.queue) > 0 {
@@ -151,8 +159,7 @@ func Compile(pkgs []*packages.Package, shims Shims) (*Output, error) {
 		name := c.jsNames[componentObjs[i]]
 		info := c.pkgByTypes[componentObjs[i].Pkg()].TypesInfo
 		compName := componentName(info, fn)
-		sig := componentObjs[i].Type().(*types.Signature)
-		fmt.Fprintf(&js, "$templrx.registerComponent(%q, %s, %s);\n", compName, name, propsDecoder(sig))
+		fmt.Fprintf(&js, "$templrx.registerComponent(%q, %s, %s);\n", compName, name, propsDecoder(componentParams(componentObjs[i].(*types.Func))))
 		out.Components = append(out.Components, Component{Name: compName})
 	}
 	for i, ext := range c.externals {
@@ -271,7 +278,7 @@ func (c *compiler) enqueue(obj types.Object) {
 func (c *compiler) shim(pkgPath string, pos token.Pos) (string, map[string]bool, bool) {
 	spec, exports, ok := c.shims.Module(pkgPath)
 	if !ok {
-		c.errorf(pos, "package %s is not supported in browser components", pkgPath)
+		c.errorf(pos, "package %s is not supported in templrx components", pkgPath)
 		return "", nil, false
 	}
 	alias := "$" + strings.NewReplacer("/", "_", ".", "_", "-", "_").Replace(pkgPath)
@@ -342,8 +349,19 @@ func (c *compiler) vars() string {
 }
 
 // componentCall returns the runtime.Component call returned by fn, if any.
+// fn can be a function or a method.
 func componentCall(info *types.Info, fn *ast.FuncDecl) *ast.CallExpr {
-	if fn.Recv != nil || len(fn.Body.List) != 1 {
+	return returnedRuntimeCall(info, fn, "Component", 3)
+}
+
+// externalComponentCall returns the runtime.ExternalComponent call returned by
+// fn, if any.
+func externalComponentCall(info *types.Info, fn *ast.FuncDecl) *ast.CallExpr {
+	return returnedRuntimeCall(info, fn, "ExternalComponent", 3)
+}
+
+func returnedRuntimeCall(info *types.Info, fn *ast.FuncDecl, name string, nargs int) *ast.CallExpr {
+	if fn.Body == nil || len(fn.Body.List) != 1 {
 		return nil
 	}
 	ret, ok := fn.Body.List[0].(*ast.ReturnStmt)
@@ -351,10 +369,24 @@ func componentCall(info *types.Info, fn *ast.FuncDecl) *ast.CallExpr {
 		return nil
 	}
 	call, ok := ret.Results[0].(*ast.CallExpr)
-	if !ok || !isPkgFunc(info, call.Fun, RuntimePath, "Component") || len(call.Args) != 3 {
+	if !ok || !isPkgFunc(info, call.Fun, RuntimePath, name) || len(call.Args) != nargs {
 		return nil
 	}
 	return call
+}
+
+// componentParams returns the props of the component fn in the order binder
+// writes them: the receiver of a method first, then the parameters.
+func componentParams(fn *types.Func) []*types.Var {
+	sig := fn.Signature()
+	var params []*types.Var
+	if recv := sig.Recv(); recv != nil {
+		params = append(params, recv)
+	}
+	for v := range sig.Params().Variables() {
+		params = append(params, v)
+	}
+	return params
 }
 
 func componentName(info *types.Info, fn *ast.FuncDecl) string {
@@ -363,7 +395,7 @@ func componentName(info *types.Info, fn *ast.FuncDecl) string {
 }
 
 // componentBody returns the body of the closure passed to GeneratedTemplate in
-// a browser component. It is where State and Persist may be called.
+// a templrx component. It is where State and PersistedState may be called.
 func componentBody(info *types.Info, fn *ast.FuncDecl) *ast.BlockStmt {
 	call := componentCall(info, fn)
 	if call == nil {
@@ -380,26 +412,178 @@ func componentBody(info *types.Info, fn *ast.FuncDecl) *ast.BlockStmt {
 	return lit.Body
 }
 
-func (c *compiler) externalDecl(p *packages.Package, fn *ast.FuncDecl) *External {
-	var ext *External
-	ast.Inspect(fn.Body, func(n ast.Node) bool {
-		call, ok := n.(*ast.CallExpr)
-		if !ok || !isPkgFunc(p.TypesInfo, call.Fun, RuntimePath, "External") || len(call.Args) < 3 {
-			return true
-		}
-		name := constString(p.TypesInfo, call.Args[0])
-		if name == "" {
-			// The unprocessed fallback inside package templrx itself.
-			return true
-		}
-		ext = &External{Name: name, Src: constString(p.TypesInfo, call.Args[1])}
-		sig := p.TypesInfo.Defs[fn.Name].Type().(*types.Signature)
-		for v := range sig.Params().Variables() {
+// externalDecl returns the external component that fn is, if binder replaced
+// what it returns with runtime.ExternalComponent. src in the call is relative
+// to the .templ file (next to the *_templ.go file f), and External.Src is made
+// relative to the module root.
+func (c *compiler) externalDecl(p *packages.Package, f *ast.File, fn *ast.FuncDecl) *External {
+	call := externalComponentCall(p.TypesInfo, fn)
+	if call == nil {
+		return nil
+	}
+	ext := &External{Name: constString(p.TypesInfo, call.Args[0])}
+	file := p.Fset.Position(f.Pos()).Filename
+	src := filepath.Join(filepath.Dir(file), filepath.FromSlash(constString(p.TypesInfo, call.Args[1])))
+	rel, err := filepath.Rel(p.Module.Dir, src)
+	if err != nil || strings.HasPrefix(rel, "..") {
+		c.errorf(call.Args[1].Pos(), "the TypeScript implementation %s is outside of the module", src)
+		return nil
+	}
+	ext.Src = filepath.ToSlash(rel)
+	// The props are the named parameters, as binder writes them.
+	for _, v := range componentParams(p.TypesInfo.Defs[fn.Name].(*types.Func)) {
+		if v.Name() != "" && v.Name() != "_" {
 			ext.Params = append(ext.Params, Param{Name: v.Name(), Type: v.Type()})
 		}
-		return false
-	})
+	}
 	return ext
+}
+
+// checkClientSideCalls reports calls to State, PersistedState, and the OnXxx
+// event handlers outside of the body of a templrx component. binder only
+// finds the calls written directly in the body of a templ component, so a
+// call in a helper function would not make anything run on the client side,
+// and the server would render it silently.
+func (c *compiler) checkClientSideCalls(p *packages.Package) {
+	for _, f := range p.Syntax {
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			body := componentBody(p.TypesInfo, fn)
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if n == body {
+					return false
+				}
+				call, ok := n.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				obj := typeutil.Callee(p.TypesInfo, call)
+				if obj == nil || obj.Pkg() == nil || obj.Pkg().Path() != TemplrxPath {
+					return true
+				}
+				if name := obj.Name(); name == "State" || name == "PersistedState" || strings.HasPrefix(name, "On") {
+					c.errorf(call.Pos(), "templrx.%s must be called in the body of a templ component, not in %s", name, fn.Name.Name)
+				}
+				return true
+			})
+		}
+	}
+}
+
+// checkRootFuncProps reports calls that pass a func to a templrx component or
+// an external component from where it renders as a root: outside of any
+// templrx component, or in a Slot. The props of a root are sent from the
+// server as JSON, so such a call fails when the server renders it.
+//
+// A func that is a parameter of the calling function is passed on as is, and
+// whether it reaches a root depends on the caller, so it is left to the check
+// when rendering (as are calls that cannot be followed statically).
+func (c *compiler) checkRootFuncProps(p *packages.Package) {
+	info := p.TypesInfo
+	for _, f := range p.Syntax {
+		for _, d := range f.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Body == nil {
+				continue
+			}
+			// templ generates the children of @slot { ... } as a variable
+			// before slot.Render(templ.WithChildren(ctx, children), w).
+			slotChildren := map[types.Object]bool{}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if call, ok := n.(*ast.CallExpr); ok && isSlotRender(info, call) && len(call.Args) > 0 {
+					if with, ok := call.Args[0].(*ast.CallExpr); ok && isPkgFunc(info, with.Fun, "github.com/a-h/templ", "WithChildren") && len(with.Args) == 2 {
+						if id, ok := with.Args[1].(*ast.Ident); ok {
+							slotChildren[info.Uses[id]] = true
+						}
+					}
+				}
+				return true
+			})
+			params := map[types.Object]bool{}
+			for _, fl := range []*ast.FieldList{fn.Recv, fn.Type.Params} {
+				if fl == nil {
+					continue
+				}
+				for _, field := range fl.List {
+					for _, n := range field.Names {
+						params[info.Defs[n]] = true
+					}
+				}
+			}
+			body := componentBody(info, fn)
+			var walk func(n ast.Node, inside bool)
+			walk = func(n ast.Node, inside bool) {
+				ast.Inspect(n, func(n ast.Node) bool {
+					switch n := n.(type) {
+					case *ast.BlockStmt:
+						if n == body && !inside {
+							walk(n, true)
+							return false
+						}
+					case *ast.AssignStmt:
+						if len(n.Lhs) == 1 && len(n.Rhs) == 1 {
+							if id, ok := n.Lhs[0].(*ast.Ident); ok && slotChildren[info.Defs[id]] && inside {
+								walk(n.Rhs[0], false)
+								return false
+							}
+						}
+					case *ast.CallExpr:
+						if !inside {
+							c.checkFuncArgs(info, n, params)
+						}
+					}
+					return true
+				})
+			}
+			walk(fn.Body, false)
+		}
+	}
+}
+
+func (c *compiler) checkFuncArgs(info *types.Info, call *ast.CallExpr, params map[types.Object]bool) {
+	callee, ok := typeutil.Callee(info, call).(*types.Func)
+	if !ok {
+		return
+	}
+	ref, ok := c.decls[callee.Origin()]
+	if !ok || ref.fn == nil {
+		return
+	}
+	if componentCall(ref.pkg.TypesInfo, ref.fn) == nil && externalComponentCall(ref.pkg.TypesInfo, ref.fn) == nil {
+		return
+	}
+	sig := callee.Signature()
+	for i, arg := range call.Args {
+		if i >= sig.Params().Len() {
+			break
+		}
+		param := sig.Params().At(i)
+		if _, ok := param.Type().Underlying().(*types.Signature); !ok {
+			continue
+		}
+		if id, ok := ast.Unparen(arg).(*ast.Ident); ok && (id.Name == "nil" || params[info.Uses[id]]) {
+			continue
+		}
+		c.errorf(arg.Pos(), "%s of %s is a func, which can be passed only inside a templrx component (and not in a Slot): the props of a root are sent from the server", param.Name(), callee.Name())
+	}
+}
+
+// isSlotRender reports whether call is the Render method of a templrx Slot,
+// which templ calls for @slot { ... }.
+func isSlotRender(info *types.Info, call *ast.CallExpr) bool {
+	m, ok := typeutil.Callee(info, call).(*types.Func)
+	if !ok || m.Name() != "Render" || m.Pkg() == nil || m.Pkg().Path() != TemplrxPath {
+		return false
+	}
+	recv := m.Signature().Recv()
+	if recv == nil {
+		return false
+	}
+	named, ok := types.Unalias(recv.Type()).(*types.Named)
+	return ok && named.Obj().Name() == "Slot"
 }
 
 func isPkgFunc(info *types.Info, fun ast.Expr, pkgPath, name string) bool {

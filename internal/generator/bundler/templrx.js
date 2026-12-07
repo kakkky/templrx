@@ -1,13 +1,14 @@
-// templrx browser runtime.
+// templrx client-side runtime.
 //
-// Components compiled from Go render to an HTML string. The runtime morphs the
-// string into the DOM (with the idiomorph bundled in Turbo), dispatches events
-// to the Go closures, and drives the lifecycle of Externals.
+// templrx components compiled from Go render to an HTML string. The runtime
+// morphs the string into the DOM (with the idiomorph bundled in Turbo),
+// dispatches events to the Go closures, and drives the lifecycle of external
+// components.
 //
 // User TypeScript imports this module as "templrx".
 
-import { Idiomorph, morphChildren } from "templrx:turbo";
-import { ClearChildren, EscapeString, GetChildren } from "templrx:shim/templ";
+import { Idiomorph, morphChildren, StreamActions } from "templrx:turbo";
+import { EscapeString } from "templrx:shim/templ";
 import { equal } from "templrx:builtin";
 
 
@@ -15,14 +16,15 @@ const components = new Map(); // name -> { fn, decode }
 const externalSetups = new Map(); // name -> setup
 const persisted = new Map(); // key -> State
 const roots = new WeakMap(); // <templrx-component> -> Root
-const mountedExternals = new WeakMap(); // <templrx-external> -> Mounted
+const mountedExternals = new WeakMap(); // <templrx-external-component> -> Mounted
 
 // ---- public API ----
 
 /**
- * Declares the implementation of an External.
+ * Declares the TypeScript implementation of an external component.
  *
- * The setup function runs once when the External appears on screen (mount).
+ * The setup function runs once when the external component appears on screen
+ * (mount).
  * `props` always holds the latest values. Register `onUpdate` to react to
  * prop changes and `onUnmount` to clean up.
  */
@@ -73,10 +75,10 @@ const rootContext = { Err: () => null, Value: () => null, children: null };
 let nextInstanceId = 0;
 
 // Instance is one component on the page: its state, its children, and what
-// its last render registered (handlers, Externals). A nested instance renders
+// its last render registered (handlers, external components). A nested instance renders
 // into <templrx-component id="rx-<id>" data-rx-id="<id>">, so it can render
 // again on its own when only its state changed, and idiomorph matches it by id
-// when its parent renders again. Externals are addressed as
+// when its parent renders again. External components are addressed as
 // "<instance id>.<index>" for the same reason.
 class Instance {
 	constructor(root, parent, path) {
@@ -137,7 +139,7 @@ class Instance {
 		}
 		while (!x.map.has(el) && x.pos < x.nodes.length) {
 			const node = x.nodes[x.pos++];
-			if (node.parentElement.closest("templrx-component, templrx-slot, templrx-external:not([data-children])") !== scope) continue;
+			if (node.parentElement.closest("templrx-component, templrx-slot, templrx-external-component") !== scope) continue;
 			const n = x.types.reduce((n, t) => n + (node.hasAttribute(`data-rx-on-${t}`) ? 1 : 0), 0);
 			x.map.set(node, this.handlers.slice(x.offset, x.offset + n));
 			x.offset += n;
@@ -192,7 +194,8 @@ class Instance {
 	}
 }
 
-// State holds the value of one templrx.State or templrx.Persist variable.
+// State holds the value of one templrx.State or templrx.PersistedState
+// variable.
 // Compiled code reads and writes the variable through .value; writing
 // schedules a re-render.
 class State {
@@ -227,14 +230,14 @@ export function state(init) {
 	return inst.states[i];
 }
 
-// persist is state backed by sessionStorage, so the value survives page
-// navigation and reloads in the same tab. The in-memory map keeps the same
-// State (and so in-place mutations) across navigations without decoding again.
-export function persist(init, decode) {
-	const inst = currentInstance("templrx.Persist");
+// persistedState is state backed by localStorage under key, so the value
+// survives navigation, reloads, and closing the tab. The in-memory map keeps
+// the same State (and so in-place mutations) across navigations without
+// decoding again.
+export function persistedState(key, init, decode) {
+	const inst = currentInstance("templrx.PersistedState");
 	const i = inst.cursor++;
 	if (i >= inst.states.length) {
-		const key = `${inst.path}@${i}`;
 		let s = persisted.get(key);
 		if (!s) {
 			const stored = readPersisted(key, decode);
@@ -250,11 +253,11 @@ export function persist(init, decode) {
 	return s;
 }
 
-const storagePrefix = "templrx:persist:";
+const storagePrefix = "templrx:";
 
 function readPersisted(key, decode) {
 	try {
-		const raw = sessionStorage.getItem(storagePrefix + key);
+		const raw = localStorage.getItem(storagePrefix + key);
 		if (raw === null) return { found: false };
 		const value = JSON.parse(raw);
 		return { found: true, value: decode ? decode(value) : value };
@@ -268,7 +271,7 @@ function readPersisted(key, decode) {
 function writePersisted(s) {
 	try {
 		const json = JSON.stringify(s.value, (_, v) => (v instanceof Map ? Object.fromEntries(v) : v));
-		sessionStorage.setItem(storagePrefix + s.storageKey, json);
+		localStorage.setItem(storagePrefix + s.storageKey, json);
 	} catch {
 		// Storage can be full or blocked; the value still lives in memory.
 	}
@@ -371,23 +374,20 @@ export function Component(name, props, inner) {
 	};
 }
 
-export function External(name, _src, hasChildren, names, ...values) {
+// ExternalComponent renders the empty element of an external component. Its
+// TypeScript implementation is mounted on the element after the render and
+// makes the contents. props is the map[string]any written by binder, a Map
+// here, and the implementation receives it as a plain object.
+export function ExternalComponent(name, _src, props) {
 	return {
 		Render(ctx, w) {
-			const props = {};
-			names.forEach((n, i) => (props[n] = values[i]));
+			const p = props instanceof Map ? Object.fromEntries(props) : { ...props };
 			let attrs = ` data-name="${EscapeString(name)}"`;
 			if (rendering !== null) {
-				const inst = currentInstance("templrx.External");
-				attrs += ` data-rx-ext="${inst.id}.${inst.nextExternals.push(props) - 1}"`;
+				const inst = currentInstance("an external component");
+				attrs += ` data-rx-ext="${inst.id}.${inst.nextExternals.push(p) - 1}"`;
 			}
-			if (hasChildren) attrs += " data-children";
-			w.WriteString(`<templrx-external${attrs}>`);
-			if (hasChildren) {
-				const err = GetChildren(ctx).Render(ClearChildren(ctx), w);
-				if (err != null) return err;
-			}
-			w.WriteString("</templrx-external>");
+			w.WriteString(`<templrx-external-component${attrs}></templrx-external-component>`);
 			return null;
 		},
 	};
@@ -409,7 +409,7 @@ class Root {
 		this.alive = true;
 		this.setProps(el.getAttribute("data-props"));
 		// Events that bubble are handled on the way up, after listeners inside
-		// (e.g. an External's), as before. Events that do not bubble (focus,
+		// (e.g. an external component's), as before. Events that do not bubble (focus,
 		// mouseenter, ...) never reach the root that way, so they are caught
 		// in the capture phase.
 		this.onBubble = (e) => e.bubbles && this.dispatch(e);
@@ -458,7 +458,8 @@ class Root {
 	// are batched into a macrotask, after the current event has finished
 	// dispatching. This lets e.g. Turbo read a form before a submit handler's
 	// state change clears it. changed tells a state change apart from a render
-	// after a handler (or an External's callback) that may not have changed
+	// after a handler (or a callback from an external component) that may not
+	// have changed
 	// state; the latter morphs, so that the DOM is realigned with Go state
 	// (e.g. after a library moved elements).
 	schedule(inst = this.instance, changed = true) {
@@ -549,15 +550,22 @@ class Root {
 		const target = e.target instanceof Element ? e.target : e.target?.parentElement;
 		if (target?.closest("templrx-slot, templrx-component[data-props]") !== this.el) return;
 		const attr = `data-rx-on-${e.type}`;
-		// Handlers receive the browser's event as is; webapi methods compile
-		// to plain property reads and method calls on it. Events that bubble
-		// reach the handlers on the way up to the root, like in the DOM.
+		// Handlers receive the browser's event; webapi methods compile to plain
+		// property reads and method calls on it. Events that bubble reach the
+		// handlers on the way up to the root, like in the DOM.
 		for (let node = e.target; node; node = node.parentNode) {
 			if (node.nodeType === Node.ELEMENT_NODE && node.hasAttribute(attr)) {
 				const [inst, scope] = this.ownerOf(node);
 				const h = inst?.handlersOf(node, scope).find((h) => h.type === e.type);
 				if (h) {
-					h.handler(e);
+					// The listener is on the root, so the browser's currentTarget is
+					// the root. Handlers see the element they are on, as in Go.
+					Object.defineProperty(e, "currentTarget", { configurable: true, get: () => node });
+					try {
+						h.handler(e);
+					} finally {
+						delete e.currentTarget;
+					}
 					// Re-render even if no state changed, so the DOM is realigned
 					// with Go state (e.g. after a library moved elements).
 					this.schedule(inst, false);
@@ -569,7 +577,7 @@ class Root {
 	}
 
 	syncExternals(scope) {
-		for (const el of scope.querySelectorAll("templrx-external[data-rx-ext]")) {
+		for (const el of scope.querySelectorAll("templrx-external-component[data-rx-ext]")) {
 			if (el.closest("templrx-slot, templrx-component[data-props]") !== this.el) continue;
 			const [inst, i] = this.lookup(el.getAttribute("data-rx-ext")) ?? [];
 			const props = inst?.externals[i];
@@ -577,8 +585,8 @@ class Root {
 		}
 	}
 
-	// Go functions passed to an External re-render the component that
-	// rendered the External after being called from TS.
+	// Go functions passed to an external component re-render the templrx
+	// component that rendered it after being called from TypeScript.
 	callbacksRerender(props, inst) {
 		const out = {};
 		for (const [k, v] of Object.entries(props)) {
@@ -731,8 +739,8 @@ function sameKind(node, want) {
 // reconcile makes oldNodes (children of parent, before after) into newNodes,
 // keeping the old nodes that correspond: equal nodes as they are, nodes with
 // the same id or (without ids) the next ones with the same tag updated in
-// place. Like morphing, it leaves the contents of slots and Externals without
-// children alone and morphs form controls (their value is a property).
+// place. Like morphing, it leaves the contents of slots and external
+// components alone and morphs form controls (their value is a property).
 function reconcile(parent, oldNodes, newNodes, after) {
 	const same = (a, b) => a.isEqualNode(b) && !hasFormControl(b);
 	let a = 0;
@@ -1100,9 +1108,9 @@ function removeStaleIds(el, next) {
 	for (const n of next.querySelectorAll("templrx-component[data-rx-skip]")) skipped.add(n.getAttribute("data-rx-id"));
 	for (const old of el.querySelectorAll("[id]")) {
 		if (ids.has(old.getAttribute("id")) || !el.contains(old)) continue;
-		// Contents of slots, Externals without children, and skipped children
-		// are not in the new content but stay.
-		const owner = old.parentElement.closest("templrx-slot, templrx-external:not([data-children])");
+		// Contents of slots, external components, and skipped children are not
+		// in the new content but stay.
+		const owner = old.parentElement.closest("templrx-slot, templrx-external-component");
 		if (owner && el.contains(owner)) continue;
 		if (skipped.size > 0 && insideSkipped(old, el, skipped)) continue;
 		if ([...old.querySelectorAll("[id]")].some((d) => ids.has(d.getAttribute("id")))) continue;
@@ -1134,14 +1142,14 @@ function hasFormControl(node) {
 	return node instanceof Element && (node.matches("input, textarea, select") || node.querySelector("input, textarea, select") !== null);
 }
 
-// The contents of an External without children belong to TS and those of a
+// The contents of an external component belong to TypeScript and those of a
 // slot to the server, so morph leaves them alone and only carries over the
 // attributes templrx uses.
 function keepExternalContents(current, next) {
 	if (next && current instanceof Element && current.localName === "templrx-slot") {
 		return false;
 	}
-	if (next && current instanceof Element && current.localName === "templrx-external" && !current.hasAttribute("data-children")) {
+	if (next && current instanceof Element && current.localName === "templrx-external-component") {
 		for (const attr of ["data-name", "data-rx-ext"]) {
 			const v = next.getAttribute(attr);
 			if (v !== null) current.setAttribute(attr, v);
@@ -1165,7 +1173,7 @@ function hydrate(el) {
 	root.hydrating = false;
 }
 
-// ---- Externals ----
+// ---- external components ----
 
 function updateExternal(el, props) {
 	const name = el.getAttribute("data-name");
@@ -1177,7 +1185,7 @@ function updateExternal(el, props) {
 	if (!m) {
 		const setup = externalSetups.get(name);
 		if (!setup) {
-			console.error(`templrx: External ${name} is not in the bundle; run templrx generate`);
+			console.error(`templrx: external component ${name} is not in the bundle; run templrx generate`);
 			return;
 		}
 		m = { name, props: { ...props }, updates: [], unmounts: [] };
@@ -1230,7 +1238,7 @@ class ComponentElement extends HTMLElement {
 
 class ExternalElement extends HTMLElement {
 	connectedCallback() {
-		// Inside a component, the root mounts it after rendering.
+		// Inside a templrx component, the root mounts it after rendering.
 		if (this.closest("templrx-component, templrx-slot")?.localName === "templrx-component") return;
 		if (mountedExternals.has(this)) return;
 		updateExternal(this, JSON.parse(this.getAttribute("data-props") ?? "{}"));
@@ -1263,8 +1271,8 @@ document.addEventListener("turbo:before-morph-element", (e) => {
 			root.setProps(props);
 		}
 		root.render();
-		// A page refresh also brings new slot contents; Rerender does not.
-		for (const nextSlot of next.querySelectorAll("templrx-slot[id]:not([data-rx-keep])")) {
+		// A page refresh also brings new slot contents.
+		for (const nextSlot of next.querySelectorAll("templrx-slot[id]")) {
 			const slot = el.querySelector(`templrx-slot[id="${CSS.escape(nextSlot.id)}"]`);
 			if (slot) morphChildren(slot, nextSlot);
 		}
@@ -1273,9 +1281,8 @@ document.addEventListener("turbo:before-morph-element", (e) => {
 
 	const m = mountedExternals.get(el);
 	if (m && el.closest("templrx-component, templrx-slot")?.localName !== "templrx-component") {
-		const props = JSON.parse(next.getAttribute("data-props") ?? "{}");
-		if (!el.hasAttribute("data-children")) e.preventDefault();
-		updateExternal(el, props);
+		e.preventDefault();
+		updateExternal(el, JSON.parse(next.getAttribute("data-props") ?? "{}"));
 	}
 });
 
@@ -1291,13 +1298,32 @@ document.addEventListener("turbo:morph", () => {
 	}
 });
 
+// templrx.Rerender sends a rerender action with the element of the templrx
+// component (its name and props, without contents) and the roots of it as
+// targets. Each root re-renders with the new props and keeps its state; the
+// contents of its slots stay as they are.
+StreamActions.rerender = function () {
+	const next = this.templateContent.querySelector("templrx-component");
+	if (!next) return;
+	const props = next.getAttribute("data-props");
+	for (const el of this.targetElements) {
+		const root = roots.get(el);
+		if (!root || root.name !== next.getAttribute("data-name")) continue;
+		if (props !== el.getAttribute("data-props")) {
+			el.setAttribute("data-props", props);
+			root.setProps(props);
+		}
+		root.render();
+	}
+};
+
 // defineElements makes the browser treat <templrx-component> and
-// <templrx-external> as templrx elements: those already in the page hydrate
+// <templrx-external-component> as templrx elements: those already in the page hydrate
 // now, and ones added later (Turbo, slots) as they are inserted. Generated code
 // calls it after registering every component.
 export function defineElements() {
 	if (!customElements.get("templrx-component")) {
 		customElements.define("templrx-component", ComponentElement);
-		customElements.define("templrx-external", ExternalElement);
+		customElements.define("templrx-external-component", ExternalElement);
 	}
 }

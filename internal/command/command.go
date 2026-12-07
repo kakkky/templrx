@@ -33,9 +33,9 @@ func New() *cli.Command {
 		Name:    "templrx",
 		Usage:   "make templ components reactive by compiling them to JavaScript",
 		Version: version(),
-		Description: `templrx instruments the files produced by templ generate, compiles the
-components that use templrx to JavaScript, and bundles them into
-templrx.gen.js. Run it after templ generate.
+		Description: `templrx binds the files produced by templ generate, compiles templrx
+components to JavaScript, and bundles them into templrx.gen.js. Run it after
+templ generate.
 
 ` + docsHint + `
 Coding agents: read ` + "`templrx docs show overview`" + ` before changing code that uses templrx.`,

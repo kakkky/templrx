@@ -38,7 +38,7 @@ func (fc *funcCompiler) webAPICall(e *ast.CallExpr, recv string, m *types.Func) 
 	}
 	mem, ok := webAPIMembers[iface+"."+m.Name()]
 	if !ok {
-		fc.c.errorf(e.Pos(), "webapi.%s.%s is not available in browser components", iface, m.Name())
+		fc.c.errorf(e.Pos(), "webapi.%s.%s is not available in templrx components", iface, m.Name())
 		return "undefined"
 	}
 	var js string

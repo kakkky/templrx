@@ -6,20 +6,61 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"sync"
+	"net/url"
+	"strings"
 
 	"github.com/a-h/templ"
 	"github.com/kakkky/hotwire-go/turbo"
 
-	"github.com/kakkky/templrx/runtime"
+	"github.com/kakkky/templrx/internal/component"
 )
+
+// Head loads the templrx bundle. Put it inside <head> of your layout:
+//
+//	<head>
+//		@templrx.Head("/templrx.gen.js")
+//	</head>
+//
+// src is the URL where templrx.gen.js is served. `templrx generate` writes
+// templrx.gen.js to the directory given by --out (the module root by default),
+// so pass the URL that serves that file.
+func Head(src string) templ.Component {
+	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
+		// Turbo settings. Both apply when a form submission redirects back to
+		// the same page (a page refresh).
+		//   - turbo-refresh-method=morph: by default the whole <body> is
+		//     replaced and every <templrx-component> is recreated, so components
+		//     hydrate again from data-props and lose the values of their State.
+		//     Morphing applies only the differences and keeps the existing
+		//     elements, so components keep running with their state.
+		//   - turbo-refresh-scroll=preserve: together with morphing, makes the
+		//     page after a submission look updated in place rather than
+		//     reloaded. Without it, the page scrolls back to the top.
+		for _, c := range []templ.Component{turbo.MetaRefreshMethodMorph(), turbo.MetaRefreshScrollPreserve()} {
+			if err := c.Render(ctx, w); err != nil {
+				return err
+			}
+		}
+		// templrx elements only mark the boundaries of components, so keep them
+		// out of the layout.
+		style := `<style>templrx-component,templrx-external-component,templrx-slot{display:contents}</style>`
+		script := `<script type="module" src="` + templ.EscapeString(src) + `"></script>`
+		_, err := io.WriteString(w, style+script)
+		return err
+	})
+}
 
 // State declares a piece of component state and returns its initial value.
 //
+// A templ component that calls State becomes a templrx component and is
+// treated as a component that runs on the client side. `templrx generate`
+// compiles the Go code in the component to JavaScript, and the component is
+// hydrated and runs in the browser.
+//
 // Assigning to the returned variable re-renders the component in the browser:
 //
-//	{{ count := templrx.State(0) }}
-//	<button { templrx.OnClick(func() { count++ })... }>{ count }</button>
+//	{{ n := templrx.State(0) }}
+//	<button { templrx.OnClick(func() { n++ })... }>{ n }</button>
 //
 // State must be called at the top level of a component body (not inside if,
 // for, or a closure).
@@ -27,222 +68,189 @@ func State[T any](initial T) T {
 	return initial
 }
 
-// Persist is like State, but the value is kept in the browser tab's
-// sessionStorage: it survives page navigation and reloads in the same tab, and
-// starts from initial in a new tab.
+// PersistedState declares a piece of component state and returns its initial
+// value. The value is stored under key in the browser's localStorage, so it
+// survives navigation, reloads, and closing the tab. Without a stored value, it
+// starts from initial.
 //
-// The value must survive a JSON round trip: no functions, channels, or
-// interfaces, and map keys must be strings or integers. The server always
-// renders the initial value, so the stored value appears once the component
-// hydrates.
-func Persist[T any](initial T) T {
+// A templ component that calls PersistedState becomes a templrx component and
+// is treated as a component that runs on the client side. `templrx generate`
+// compiles the Go code in the component to JavaScript, and the component is
+// hydrated and runs in the browser.
+//
+// Assigning to the returned variable re-renders the component in the browser:
+//
+//	{{ v := templrx.PersistedState("key", "a") }}
+//	<button { templrx.OnClick(func() { v = "b" })... }>{ v }</button>
+//
+// PersistedState must be called at the top level of a component body (not
+// inside if, for, or a closure).
+//
+// key must not overlap with the key of another PersistedState.
+//
+// The value is stored in localStorage as JSON, so it must survive a JSON round
+// trip: no functions, channels, or interfaces, and map keys must be strings or
+// integers.
+//
+// The server always renders initial, so the stored value appears once the
+// component hydrates.
+func PersistedState[T any](key string, initial T) T {
 	return initial
 }
 
-// Event handlers (OnClick, OnInput, ... one per DOM event) are generated in
-// event_handler_gen.go. Spread one into an element's attributes:
+// Impl makes the templ component that calls it an external component. An
+// external component is implemented in TypeScript: on the client side, the
+// TypeScript implementation at src is mounted on the element of the templ
+// component and makes its contents. src is relative to the .templ file:
 //
-//	<button { templrx.OnClick(func() { open = !open })... }>Toggle</button>
-//
-// Each accepts either a function without arguments or one that takes the
-// typed event from package webapi. The browser re-renders the component
-// after the handler runs.
-
-// The server renders the same handler attribute as the browser, so that the
-// browser's first render (hydration) finds the server's markup unchanged. The
-// attribute only marks the element; the handler is found by the order of the
-// elements its component rendered.
-func eventAttr(name string) templ.Attributes {
-	if a, ok := eventAttrCache.Load(name); ok {
-		return a.(templ.Attributes)
-	}
-	a := templ.Attributes{"data-rx-on-" + name: ""}
-	eventAttrCache.Store(name, a)
-	return a
-}
-
-// eventAttrCache holds one read-only attribute map per event.
-var eventAttrCache sync.Map
-
-// External declares a component implemented in TypeScript.
-//
-//	templ MarkdownEditor(value string, onChange func(doc string)) {
-//		@templrx.External("./markdown_editor.ts")
+//	templ Chart(values []int) {
+//		{{ templrx.Impl("./chart.ts") }}
 //	}
 //
-// The arguments of the enclosing templ function become the props of the TS
-// implementation. src is relative to the .templ file.
+//	// chart.ts
+//	export default defineExternal<Chart>((host, props) => {
+//		// draw a chart of props.values in host (the element of Chart)
+//	})
 //
-// `templrx generate` instruments this call so that it carries the name and the
-// props. Without it, only the box and the children are rendered.
-func External(src string) templ.Component {
-	return runtime.External("", src, true, nil)
+// The arguments of the templ component become the props, and the TypeScript
+// implementation receives them by name (props.values). An external component
+// can take funcs only as a child of a templrx component. As a root, its props
+// are sent from the server, so they are limited to values that can be JSON.
+//
+// The TypeScript implementation makes the contents, so anything else in the
+// templ component (elements, children, State, OnClick, and so on) is not
+// rendered.
+func Impl(src string) {}
+
+// ComponentKey is the type of the keys of Keyed. Keys are compared by value on
+// the client side, so they are limited to integers and strings, for which that
+// gives the same result as Go's ==.
+type ComponentKey interface {
+	~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~string
 }
 
-// Head loads the templrx bundle. Put it inside <head> of your layout:
+// Keyed gives a key to a templrx component listed inside another templrx
+// component. When the list is reordered, or items are added or removed in the
+// middle, each state stays with its item:
 //
-//	<head>
-//		@templrx.Head("/static/templrx.gen.js")
-//	</head>
-//
-// src is the URL where templrx.gen.js is served.
-func Head(src string) templ.Component {
-	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
-		// A redirect back to the same page is applied with morphing, so
-		// components on it keep their state.
-		for _, c := range []templ.Component{turbo.MetaRefreshMethodMorph(), turbo.MetaRefreshScrollPreserve()} {
-			if err := c.Render(ctx, w); err != nil {
-				return err
-			}
-		}
-		_, err := io.WriteString(w, `<style>templrx-component,templrx-external,templrx-slot{display:contents}</style>`+
-			`<script type="module" src="`+templ.EscapeString(src)+`"></script>`)
-		return err
-	})
-}
-
-// Frame marks a region of the page that navigates on its own. Links and
-// forms inside it load the next page as usual, but only the Frame with the
-// same id is taken from the response and swapped in; the rest of the page
-// stays as it is.
-//
-//	@templrx.Frame("comments") {
-//		for _, c := range page.Comments { ... }
-//		<a href={ nextPageURL }>Older comments</a>
+//	for _, id := range ids {
+//		@templrx.Keyed(id, Item(id))
 //	}
 //
-// The server needs no special handling: it renders the full page, and the
-// browser picks the Frame out of it.
-//
-// Frames cannot be placed inside components that run in the browser, because
-// the content a Frame loads is not part of the component's Go state. Put the
-// component inside the Frame instead.
-func Frame(id string) templ.Component {
-	return turbo.Frame(id)
-}
-
-// LazyFrame loads src when the region scrolls into view and shows the Frame with
-// the same id from the response in its place. The children are shown until
-// then.
-//
-//	@templrx.LazyFrame("stats", "/stats") {
-//		<p>Loading…</p>
-//	}
-//
-// The page at src must contain @templrx.Frame(id).
-// It loads once: content that changes after a form belongs in a component
-// (sent with Rerender) or a slot.
-func LazyFrame(id, src string) templ.Component {
-	return turbo.Frame(id, turbo.AttrSrc(src), turbo.AttrLoadingLazy())
-}
-
-// SlotID names a region of the page whose contents belong to the server.
-// Define it once and share it between templ and handlers:
-//
-//	var TodoList = templrx.NewSlot[int]("todo-list")
-//
-// K is the type of the keys of the elements inside the slot (see SlotKey).
-type SlotID[K comparable] struct {
-	id string
-}
-
-// NewSlot defines a slot. id must be unique on the page.
-func NewSlot[K comparable](id string) SlotID[K] {
-	return SlotID[K]{id: id}
-}
-
-func (s SlotID[K]) keyID(key K) string {
-	return fmt.Sprintf("%s-%v", s.id, key)
-}
-
-type rerenderKey struct{}
-
-// Slot places the region s. Its children are rendered by the server, and the
-// contents stay owned by the server: a component that contains the slot never
-// re-renders them, and the server changes them with Append, Prepend, Replace,
-// and Remove.
-//
-//	<ul>
-//		@templrx.Slot(TodoList) {
-//			{ children... }
-//		}
-//	</ul>
-//
-// The contents are the server's, just like the page around components, so
-// the same rules apply inside: components in a slot work as they would
-// anywhere on the page.
-func Slot[K comparable](s SlotID[K]) templ.Component {
-	return templ.ComponentFunc(func(ctx context.Context, w io.Writer) error {
-		// Rerender only sends props; the slot keeps what the browser has.
-		if ctx.Value(rerenderKey{}) != nil {
-			_, err := io.WriteString(w, `<templrx-slot id="`+templ.EscapeString(s.id)+`" data-rx-keep></templrx-slot>`)
-			return err
-		}
-		if _, err := io.WriteString(w, `<templrx-slot id="`+templ.EscapeString(s.id)+`">`); err != nil {
-			return err
-		}
-		if err := runtime.ServerOwned(templ.GetChildren(ctx)).Render(templ.ClearChildren(ctx), w); err != nil {
-			return err
-		}
-		_, err := io.WriteString(w, `</templrx-slot>`)
-		return err
-	})
-}
-
-// Keyed renders the component c with a key. A component keeps its state by
-// its position among the components its parent renders; with a key it keeps
-// it by key instead, so that the state stays with its item when a list is
-// reordered, filtered, or added to:
-//
-//	for _, t := range todos {
-//		@templrx.Keyed(t.ID, TodoItem(t))
-//	}
-//
-// key must be unique among the components rendered by the same component. On
-// the server c renders as is.
-func Keyed[K comparable](key K, c templ.Component) templ.Component {
+// Without keys, states are carried over by position, so when the order
+// changes, an item shows the state of another one. key must be unique within
+// the same parent.
+func Keyed[K ComponentKey](key K, c templ.Component) templ.Component {
 	return c
 }
 
-// SlotKey identifies an element inside the slot s by key, so that Replace and
-// Remove can address it. Spread it on the element:
+// SlotKey is the type of the keys of a Slot. A key becomes part of the id of an
+// element in the Slot, so keys are limited to integers and strings, which can
+// be used in an id as is.
+type SlotKey interface {
+	~int | ~int8 | ~int16 | ~int32 | ~int64 | ~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 | ~string
+}
+
+// Slot is a hole left in a component, into which the server puts the contents.
+// Only the server decides the contents, and it can add, replace, and remove
+// their elements one by one. When placed in a templrx component, the contents
+// are not affected by changes on the client side, such as re-renders of the
+// templrx component.
 //
-//	<li { templrx.SlotKey(TodoList, t.ID)... }>
+// The component that places the Slot and the server code that returns updates
+// of the contents need a Slot with the same id and key type, so it is best to
+// define it once as a package variable and share it:
 //
-// key must be unique within the slot.
-func SlotKey[K comparable](s SlotID[K], key K) templ.Attributes {
+//	var List = templrx.NewSlot[int]("list")
+//
+// K is the type of the keys that identify the elements in the Slot (see Key).
+type Slot[K SlotKey] struct {
+	id string
+}
+
+// NewSlot defines a Slot. id must be unique on the page.
+func NewSlot[K SlotKey](id string) Slot[K] {
+	return Slot[K]{id: id}
+}
+
+// Render places the Slot. Pass the contents as children:
+//
+//	<ul>
+//		@List {
+//			for _, id := range ids {
+//				<li { List.Key(id)... }>{ id }</li>
+//			}
+//		}
+//	</ul>
+//
+// The server renders the contents. They stay as they are when the templrx
+// component containing the Slot re-renders, and only [Append], [Prepend],
+// [Replace], and [Remove] returned by the server change them.
+//
+// A templrx component placed in a Slot is hydrated as a root.
+func (s Slot[K]) Render(ctx context.Context, w io.Writer) error {
+	if _, err := io.WriteString(w, `<templrx-slot id="`+templ.EscapeString(s.id)+`">`); err != nil {
+		return err
+	}
+	if err := component.ToRoot(templ.GetChildren(ctx)).Render(templ.ClearChildren(ctx), w); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, `</templrx-slot>`)
+	return err
+}
+
+// Key returns the attribute to put on an element in the Slot. An element with
+// it can be changed with [Replace] and [Remove] by key:
+//
+//	<li { List.Key(id)... }>
+//
+// key must be unique within the Slot.
+func (s Slot[K]) Key(key K) templ.Attributes {
 	return templ.Attributes{"id": s.keyID(key)}
 }
 
-// Update is a change the server sends to the page with Respond.
-type Update struct {
-	render func(ctx context.Context, buf *bytes.Buffer) error
+func (s Slot[K]) keyID(key K) string {
+	return fmt.Sprintf("%s-%v", s.id, key)
 }
 
-// Respond answers a form submission with updates instead of a new page. The
-// browser applies them in place; components keep their state.
+// Action is an operation that the server sends to the page with Respond.
+type Action struct {
+	render func(ctx context.Context, w io.Writer) error
+}
+
+// Respond answers a form submission with Actions instead of a new page. The
+// client side applies them in place, and templrx components keep their state:
 //
 //	templrx.Respond(w, r,
-//		templrx.Append(components.TodoList, components.TodoRow(t)),
-//		templrx.Rerender(components.TodoBoard(counts)),
+//		templrx.Append(slot, c1),
+//		templrx.Rerender(c2),
 //	)
 //
-// Requests not made by the templrx runtime (e.g. with JavaScript disabled)
-// are redirected back to the page they came from.
-func Respond(w http.ResponseWriter, r *http.Request, updates ...Update) error {
+// A request not sent by templrx.gen.js (such as when JavaScript is disabled)
+// gets no Actions, and is redirected with 303 to the path and query of its
+// Referer, or to / when it has no Referer.
+//
+// templrx.gen.js receives Actions only for form submissions other than GET, so
+// Respond always redirects in a GET handler.
+func Respond(w http.ResponseWriter, r *http.Request, actions ...Action) error {
 	if !turbo.IsStreamRequest(r) {
-		back := r.Referer()
-		if back == "" {
-			back = "/"
+		location := "/"
+		// Use only the path and query, not the host, so that the redirect never
+		// goes to another origin. The host is not compared because behind a
+		// reverse proxy, r.Host can differ from the host the browser sees. A path
+		// starting with // is excluded because Location reads it as a URL with a
+		// host (//evil.example/...).
+		if u, err := url.Parse(r.Referer()); err == nil && (u.Scheme == "http" || u.Scheme == "https") && !strings.HasPrefix(u.Path, "//") {
+			location = u.RequestURI()
 		}
-		http.Redirect(w, r, back, http.StatusSeeOther)
+		http.Redirect(w, r, location, http.StatusSeeOther)
 		return nil
 	}
-	// Render everything first so that an error does not leave a half-written
-	// response.
+	// Render everything before writing, so that an error halfway does not
+	// leave a half-written response.
 	var buf bytes.Buffer
-	for _, u := range updates {
-		if err := u.render(r.Context(), &buf); err != nil {
+	for _, a := range actions {
+		if err := a.render(r.Context(), &buf); err != nil {
 			return err
 		}
 	}
@@ -251,48 +259,51 @@ func Respond(w http.ResponseWriter, r *http.Request, updates ...Update) error {
 	return err
 }
 
-func stream(action templ.Component, content templ.Component) Update {
-	return Update{render: func(ctx context.Context, buf *bytes.Buffer) error {
-		if content == nil {
-			return action.Render(ctx, buf)
-		}
-		return action.Render(templ.WithChildren(ctx, content), buf)
+// Append adds c at the end of the Slot s.
+func Append[K SlotKey](s Slot[K], c templ.Component) Action {
+	return Action{render: func(ctx context.Context, w io.Writer) error {
+		return turbo.StreamAppend(s.id).Render(templ.WithChildren(ctx, c), w)
 	}}
 }
 
-// Rerender sends new props to every instance of the component c on the page.
-// The instances re-render in the browser and keep their state; slots inside
-// them keep their contents. c must use templrx.
-func Rerender(c templ.Component) Update {
-	return Update{render: func(ctx context.Context, buf *bytes.Buffer) error {
-		named, ok := c.(interface{ ComponentName() string })
+// Prepend adds c at the beginning of the Slot s.
+func Prepend[K SlotKey](s Slot[K], c templ.Component) Action {
+	return Action{render: func(ctx context.Context, w io.Writer) error {
+		return turbo.StreamPrepend(s.id).Render(templ.WithChildren(ctx, c), w)
+	}}
+}
+
+// Replace replaces the element with key in the Slot s with c. Put [Slot.Key]
+// with the same key on c too, so that Replace and Remove can target it again
+// later.
+func Replace[K SlotKey](s Slot[K], key K, c templ.Component) Action {
+	return Action{render: func(ctx context.Context, w io.Writer) error {
+		return turbo.StreamReplace(s.keyID(key)).Render(templ.WithChildren(ctx, c), w)
+	}}
+}
+
+// Remove removes the element with key from the Slot s.
+func Remove[K SlotKey](s Slot[K], key K) Action {
+	return Action{render: turbo.StreamRemove(s.keyID(key)).Render}
+}
+
+// Rerender re-renders every root of the templrx component c on the page with
+// the given c. State is not reset and keeps its values, and the contents of
+// Slots are not affected either.
+//
+// c must be a templrx component.
+func Rerender(c templ.Component) Action {
+	return Action{render: func(ctx context.Context, w io.Writer) error {
+		templrxComponent, ok := c.(*component.Component)
 		if !ok {
-			return fmt.Errorf("templrx: Rerender needs a component that uses templrx, got %T (did you run templrx generate?)", c)
+			return fmt.Errorf("templrx: Rerender needs a templrx component, got %T (did you run templrx generate?)", c)
 		}
-		// Only hydrated roots carry props, so nested instances are skipped.
-		selector := fmt.Sprintf(`templrx-component[data-name=%q][data-props]`, named.ComponentName())
-		action := turbo.StreamReplace("", turbo.AttrTargets(selector), turbo.AttrMethodMorph())
-		return action.Render(templ.WithChildren(context.WithValue(ctx, rerenderKey{}, true), c), buf)
+		// The client side re-renders by itself from the name and the props it
+		// receives, so the contents are not sent. Only roots have data-props.
+		rootSelector := fmt.Sprintf(`templrx-component[data-name=%q][data-props]`, templrxComponent.Name())
+		// rerender is a Turbo Streams custom action that templrx.gen.js
+		// registers.
+		stream := turbo.StreamCustomAction("rerender", "", turbo.AttrTargets(rootSelector))
+		return stream.Render(templ.WithChildren(ctx, templrxComponent.Element()), w)
 	}}
-}
-
-// Append adds c at the end of the slot s.
-func Append[K comparable](s SlotID[K], c templ.Component) Update {
-	return stream(turbo.StreamAppend(s.id), c)
-}
-
-// Prepend adds c at the beginning of the slot s.
-func Prepend[K comparable](s SlotID[K], c templ.Component) Update {
-	return stream(turbo.StreamPrepend(s.id), c)
-}
-
-// Replace replaces the element with key in the slot s by c. c should carry
-// the same SlotKey to stay addressable.
-func Replace[K comparable](s SlotID[K], key K, c templ.Component) Update {
-	return stream(turbo.StreamReplace(s.keyID(key)), c)
-}
-
-// Remove removes the element with key from the slot s.
-func Remove[K comparable](s SlotID[K], key K) Update {
-	return stream(turbo.StreamRemove(s.keyID(key)), nil)
 }

@@ -48,7 +48,7 @@ func (fc *funcCompiler) expr(e ast.Expr) string {
 		if js, ok := fc.webAPIAssertion(e, false); ok {
 			return js
 		}
-		fc.c.errorf(e.Pos(), "type assertions are only supported to webapi interfaces in browser components")
+		fc.c.errorf(e.Pos(), "type assertions are only supported to webapi interfaces in templrx components")
 	default:
 		fc.c.errorf(e.Pos(), "unsupported expression %T", e)
 	}
@@ -113,7 +113,7 @@ func (fc *funcCompiler) pkgObject(obj types.Object, pos token.Pos) string {
 		return "undefined"
 	}
 	if !exports[obj.Name()] {
-		fc.c.errorf(pos, "%s.%s is not supported in browser components", obj.Pkg().Path(), obj.Name())
+		fc.c.errorf(pos, "%s.%s is not supported in templrx components", obj.Pkg().Path(), obj.Name())
 		return "undefined"
 	}
 	return alias + "." + obj.Name()
@@ -241,11 +241,11 @@ func (fc *funcCompiler) unary(e *ast.UnaryExpr) string {
 	case token.AND:
 		t := fc.info.TypeOf(e.X)
 		if _, ok := t.Underlying().(*types.Struct); !ok {
-			fc.c.errorf(e.Pos(), "only pointers to structs are supported in browser components")
+			fc.c.errorf(e.Pos(), "only pointers to structs are supported in templrx components")
 		}
 		return x
 	case token.ARROW:
-		fc.c.errorf(e.Pos(), "channels are not supported in browser components yet")
+		fc.c.errorf(e.Pos(), "channels are not supported in templrx components yet")
 	}
 	return "undefined"
 }
@@ -262,7 +262,7 @@ func (fc *funcCompiler) compositeLit(e *ast.CompositeLit) string {
 		elems := make([]string, 0, len(e.Elts))
 		for _, el := range e.Elts {
 			if kv, ok := el.(*ast.KeyValueExpr); ok {
-				fc.c.errorf(kv.Pos(), "indexed slice literals are not supported in browser components")
+				fc.c.errorf(kv.Pos(), "indexed slice literals are not supported in templrx components")
 				continue
 			}
 			elems = append(elems, fc.valueCopy(el))
@@ -333,7 +333,7 @@ func (fc *funcCompiler) selector(e *ast.SelectorExpr) string {
 		}
 		return fmt.Sprintf("%s.%s.bind(%s)", recv, method.Name(), recv)
 	}
-	fc.c.errorf(e.Pos(), "method expressions are not supported in browser components")
+	fc.c.errorf(e.Pos(), "method expressions are not supported in templrx components")
 	return "undefined"
 }
 
@@ -603,7 +603,7 @@ func (fc *funcCompiler) builtin(name string, e *ast.CallExpr) string {
 	case "new":
 		t := fc.info.TypeOf(e.Args[0])
 		if _, ok := t.Underlying().(*types.Struct); !ok {
-			fc.c.errorf(e.Pos(), "new is only supported for struct types in browser components")
+			fc.c.errorf(e.Pos(), "new is only supported for struct types in templrx components")
 		}
 		return fc.zero(t)
 	case "make":
@@ -618,10 +618,10 @@ func (fc *funcCompiler) builtin(name string, e *ast.CallExpr) string {
 		case *types.Map:
 			return "new Map()"
 		}
-		fc.c.errorf(e.Pos(), "make(%s) is not supported in browser components", t)
+		fc.c.errorf(e.Pos(), "make(%s) is not supported in templrx components", t)
 		return "undefined"
 	}
-	fc.c.errorf(e.Pos(), "builtin %s is not supported in browser components", name)
+	fc.c.errorf(e.Pos(), "builtin %s is not supported in templrx components", name)
 	return "undefined"
 }
 
@@ -629,10 +629,10 @@ func (fc *funcCompiler) builtin(name string, e *ast.CallExpr) string {
 
 // propsDecoder returns a JS function that turns the JSON props written by the
 // server into the JS representation of the parameter types.
-func propsDecoder(sig *types.Signature) string {
-	parts := make([]string, sig.Params().Len())
-	for i := range sig.Params().Len() {
-		d := decoder(sig.Params().At(i).Type(), 0)
+func propsDecoder(params []*types.Var) string {
+	parts := make([]string, len(params))
+	for i, param := range params {
+		d := decoder(param.Type(), 0)
 		if d == "" {
 			parts[i] = fmt.Sprintf("p[%d]", i)
 		} else {
@@ -643,7 +643,7 @@ func propsDecoder(sig *types.Signature) string {
 }
 
 // storable reports whether values of t survive a JSON round trip, which
-// templrx.Persist relies on.
+// templrx.PersistedState relies on.
 func storable(t types.Type) error {
 	return storableDepth(t, 0)
 }

@@ -25,7 +25,7 @@ Example:
 }
 
 // build runs the three steps in the order templrx depends on: templ writes
-// *_templ.go, templrx instruments them and writes the bundle, then go build.
+// *_templ.go, templrx binds them and writes the bundle, then go build.
 func build(out string, goArgs []string) error {
 	if err := toolchain.Templ(); err != nil {
 		return err
