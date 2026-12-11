@@ -108,16 +108,11 @@ func (tp *declTranspiler) transpileFunc(fn *ast.FuncDecl) (string, error) {
 	}
 	name := toJSDeclName(tp.pkg.TypesInfo.Defs[fn.Name])
 	params := append(tp.toJSParamNames(fn.Recv), tp.toJSParamNames(fn.Type.Params)...)
-	var body strings.Builder
-	for _, s := range fn.Body.List {
-		js, err := tp.transpileStmt(s)
-		if err != nil {
-			return "", err
-		}
-		body.WriteString(js)
-		body.WriteString("\n")
+	body, err := tp.transpileBlock(fn.Body)
+	if err != nil {
+		return "", err
 	}
-	return fmt.Sprintf("export function %s(%s) {\n%s}\n\n", name, strings.Join(params, ", "), body.String()), nil
+	return fmt.Sprintf("export function %s(%s) {\n%s}\n\n", name, strings.Join(params, ", "), body), nil
 }
 
 // transpileVar translates a variable declaration without an initializer into
@@ -167,6 +162,20 @@ func (tp *declTranspiler) transpileVarInit(init *types.Initializer) (string, err
 		return "", err
 	}
 	return fmt.Sprintf("export let %s = %s;\n", lhs, rhs), nil
+}
+
+// transpileBlock translates the statements in a block into JS, one per line.
+func (tp *declTranspiler) transpileBlock(body *ast.BlockStmt) (string, error) {
+	var b strings.Builder
+	for _, s := range body.List {
+		js, err := tp.transpileStmt(s)
+		if err != nil {
+			return "", err
+		}
+		b.WriteString(js)
+		b.WriteString("\n")
+	}
+	return b.String(), nil
 }
 
 // transpileStmt translates a statement into JS.
@@ -267,6 +276,12 @@ func (tp *declTranspiler) transpileExpr(e ast.Expr) (string, error) {
 			}
 		}
 		return "", tp.errorf(e.Pos(), "unsupported selector %s", e.Sel.Name)
+	case *ast.FuncLit:
+		body, err := tp.transpileBlock(e.Body)
+		if err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("function(%s) {\n%s}", strings.Join(tp.toJSParamNames(e.Type.Params), ", "), body), nil
 	case *ast.CallExpr:
 		// Translate the function and the arguments, and call it as is.
 		fun, err := tp.transpileExpr(e.Fun)
