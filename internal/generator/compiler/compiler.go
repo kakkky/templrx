@@ -33,11 +33,11 @@ func Compile(pkgs []*packages.Package) (*Compiled, error) {
 	if err != nil {
 		return nil, err
 	}
-	return compile(modules), nil
+	return assemble(modules), nil
 }
 
-// compile puts the translated declarations of each package into one JS module.
-func compile(modules map[string]*jsModule) *Compiled {
+// assemble puts the translated declarations of each package into one JS module.
+func assemble(modules map[string]*jsModule) *Compiled {
 	compiled := &Compiled{Modules: map[string]string{}}
 	for pkgPath, m := range modules {
 		var b strings.Builder
