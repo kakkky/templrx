@@ -125,22 +125,9 @@ func (tp *declTranspiler) transpileFunc(fn *ast.FuncDecl) (string, error) {
 // transpileVar translates a variable declaration without an initializer into
 // JS, initializing the variable with its zero value.
 func (tp *declTranspiler) transpileVar(v *types.Var) (string, error) {
-	var zero string
-	switch u := v.Type().Underlying().(type) {
-	case *types.Basic:
-		switch {
-		case u.Info()&types.IsBoolean != 0:
-			zero = "false"
-		case u.Info()&types.IsNumeric != 0:
-			zero = "0"
-		case u.Info()&types.IsString != 0:
-			zero = `""`
-		}
-	case *types.Pointer, *types.Slice, *types.Map, *types.Signature, *types.Interface, *types.Chan:
-		zero = "null"
-	}
-	if zero == "" {
-		return "", tp.errorf(v.Pos(), "unsupported zero value of %s", v.Type())
+	zero, err := tp.zero(v.Type(), v.Pos())
+	if err != nil {
+		return "", err
 	}
 	return fmt.Sprintf("export let %s = %s;\n", toJSDeclName(v), zero), nil
 }
@@ -363,6 +350,25 @@ func (tp *declTranspiler) transpileExprs(es []ast.Expr) ([]string, error) {
 		js[i] = x
 	}
 	return js, nil
+}
+
+// zero returns the JS of the zero value of type t. pos is the position of the
+// error for an unsupported type.
+func (tp *declTranspiler) zero(t types.Type, pos token.Pos) (string, error) {
+	switch u := t.Underlying().(type) {
+	case *types.Basic:
+		switch {
+		case u.Info()&types.IsBoolean != 0:
+			return "false", nil
+		case u.Info()&types.IsNumeric != 0:
+			return "0", nil
+		case u.Info()&types.IsString != 0:
+			return `""`, nil
+		}
+	case *types.Pointer, *types.Slice, *types.Map, *types.Signature, *types.Interface, *types.Chan:
+		return "null", nil
+	}
+	return "", tp.errorf(pos, "unsupported zero value of %s", t)
 }
 
 // toJSParamNames returns the JS names of the Go names in a list of parameters
