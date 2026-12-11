@@ -8,11 +8,15 @@ import (
 	"go/constant"
 	"go/token"
 	"go/types"
+	"slices"
 	"strconv"
 	"strings"
 
 	"golang.org/x/tools/go/packages"
+	"golang.org/x/tools/go/types/typeutil"
 )
+
+const templrxPath = "github.com/kakkky/templrx"
 
 // jsModule holds the parts of the JS module translated from one Go package.
 type jsModule struct {
@@ -32,6 +36,9 @@ type declTranspiler struct {
 	// imports are the paths of the packages the translated declaration
 	// imports. They are appended on every reference, so they contain duplicates.
 	imports []string
+	// states are the variables declared with State and PersistedState. In JS,
+	// they are State objects whose values are read and written through .value.
+	states []*types.Var
 }
 
 // transpileError is an error for syntax that cannot be translated.
@@ -200,12 +207,54 @@ func (tp *declTranspiler) transpileStmt(s ast.Stmt) (string, error) {
 		}
 		// Return multiple values as an array.
 		return fmt.Sprintf("return [%s];", strings.Join(results, ", ")), nil
+	case *ast.AssignStmt:
+		// TODO: Support the assignments other than State. Until then, they fall
+		// out of the switch into the unsupported error.
+		switch s.Tok {
+		case token.DEFINE:
+			// If the right side is a single function call, fn is the called
+			// function.
+			var fn *types.Func
+			call, isCall := s.Rhs[0].(*ast.CallExpr)
+			if len(s.Rhs) == 1 && isCall {
+				fn, _ = typeutil.Callee(tp.pkg.TypesInfo, call).(*types.Func)
+			}
+			switch {
+			case fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == templrxPath && (fn.Name() == "State" || fn.Name() == "PersistedState"):
+				// {{ n := templrx.State(v) }} creates a State object and stores it
+				// in n.
+				args, err := tp.transpileExprs(call.Args)
+				if err != nil {
+					return "", err
+				}
+				// Pass the initial value wrapped in an arrow function returning
+				// the expression. The initial value is the last argument of both
+				// State(initial) and PersistedState(key, initial), so wrap the
+				// last of args.
+				// On the client side, every re-render calls the component
+				// function again, and so State. State uses the initial value only
+				// on the first render, where it creates the State object, and
+				// returns the previous State object afterwards. Passing the value
+				// as is would evaluate the unused initial expression every time,
+				// so pass a function State calls only when it needs the value.
+				// The parentheses keep a struct literal ({...}) from being read
+				// as the block of the arrow function.
+				args[len(args)-1] = "() => (" + args[len(args)-1] + ")"
+				id := s.Lhs[0].(*ast.Ident)
+				tp.states = append(tp.states, tp.pkg.TypesInfo.Defs[id].(*types.Var))
+				return fmt.Sprintf("const %s = %s(%s);", tp.toJSLocalName(id.Name, id.Pos()), tp.toJSDeclRef(fn), strings.Join(args, ", ")), nil
+			default:
+				// Other := declare with let (info.Defs tells which variables are
+				// new). Multiple variables on the left become a destructuring
+				// assignment with holes for _.
+			}
+		case token.ASSIGN:
+			// = assigns as is, with a destructuring assignment like :=.
+		default:
+			// x op= y.
+		}
 	// TODO: Support the statements below. Until then, they fall out of the
 	// switch into the unsupported error.
-	case *ast.AssignStmt:
-		// := declares with let (info.Defs tells which variables are new). =
-		// assigns as is. Multiple variables on the left become a destructuring
-		// assignment with holes for _.
 	case *ast.DeclStmt:
 		// var x T initializes x with its zero value. With an initializer, it is
 		// translated like :=.
@@ -262,7 +311,13 @@ func (tp *declTranspiler) transpileExpr(e ast.Expr) (string, error) {
 			default:
 				// Local variables (including parameters) are named with the
 				// positions of their declarations.
-				return tp.toJSLocalName(obj.Name(), obj.Pos()), nil
+				name := tp.toJSLocalName(obj.Name(), obj.Pos())
+				// Variables declared with State and PersistedState read and
+				// write the values of their State objects.
+				if slices.Contains(tp.states, obj) {
+					return name + ".value", nil
+				}
+				return name, nil
 			}
 		case *types.Func:
 			return tp.toJSDeclRef(obj), nil
