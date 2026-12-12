@@ -195,56 +195,79 @@ func (tp *declTranspiler) transpileStmt(s ast.Stmt) (string, error) {
 		// Return multiple values as an array.
 		return fmt.Sprintf("return [%s];", strings.Join(results, ", ")), nil
 	case *ast.AssignStmt:
-		// TODO: Support the assignments other than State. Until then, they fall
-		// out of the switch into the unsupported error.
 		switch s.Tok {
-		case token.DEFINE:
-			// If the right side is a single function call, fn is the called
-			// function.
-			var fn *types.Func
-			call, isCall := s.Rhs[0].(*ast.CallExpr)
-			if len(s.Rhs) == 1 && isCall {
-				fn, _ = typeutil.Callee(tp.pkg.TypesInfo, call).(*types.Func)
-			}
+		case token.DEFINE, token.ASSIGN:
+			return tp.transpileAssign(s.Tok, s.Lhs, s.Rhs)
+		}
+		// TODO: Support x op= y with the binary operators. Until then, it falls
+		// out of the switch into the unsupported error.
+	case *ast.IncDecStmt:
+		// Only identifiers, as in assignments (see transpileAssign).
+		id, ok := s.X.(*ast.Ident)
+		if !ok {
+			return "", tp.errorf(s.X.Pos(), "unsupported assignment to %T", s.X)
+		}
+		x, err := tp.transpileExpr(id)
+		if err != nil {
+			return "", err
+		}
+		return x + s.Tok.String() + ";", nil
+	case *ast.DeclStmt:
+		// Translate only var. Like package-level constants, transpileExpr
+		// turns the expressions referencing a const into its value, so const
+		// needs no declaration. type needs nothing in JS.
+		decl := s.Decl.(*ast.GenDecl)
+		if decl.Tok != token.VAR {
+			return "", nil
+		}
+		var specs []string
+		for _, spec := range decl.Specs {
+			spec := spec.(*ast.ValueSpec)
 			switch {
-			case fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == templrxPath && (fn.Name() == "State" || fn.Name() == "PersistedState"):
-				// {{ n := templrx.State(v) }} creates a State object and stores it
-				// in n.
-				args, err := tp.transpileExprs(call.Args)
+			case len(spec.Values) > 0:
+				// With initializers, translate it as :=. var d, e = 1, "e" means
+				// the same as d, e := 1, "e", and the names of var are all new
+				// variables (in info.Defs), so they are declared with let.
+				// var n = templrx.State(v) is also translated as State.
+				lhs := make([]ast.Expr, len(spec.Names))
+				for i, id := range spec.Names {
+					lhs[i] = id
+				}
+				js, err := tp.transpileAssign(token.DEFINE, lhs, spec.Values)
 				if err != nil {
 					return "", err
 				}
-				// Pass the initial value wrapped in an arrow function returning
-				// the expression. The initial value is the last argument of both
-				// State(initial) and PersistedState(key, initial), so wrap the
-				// last of args.
-				// On the client side, every re-render calls the component
-				// function again, and so State. State uses the initial value only
-				// on the first render, where it creates the State object, and
-				// returns the previous State object afterwards. Passing the value
-				// as is would evaluate the unused initial expression every time,
-				// so pass a function State calls only when it needs the value.
-				// The parentheses keep a struct literal ({...}) from being read
-				// as the block of the arrow function.
-				args[len(args)-1] = "() => (" + args[len(args)-1] + ")"
-				id := s.Lhs[0].(*ast.Ident)
-				tp.states = append(tp.states, tp.pkg.TypesInfo.Defs[id].(*types.Var))
-				return fmt.Sprintf("const %s = %s(%s);", tp.toJSLocalName(id.Name, id.Pos()), tp.toJSDeclRef(fn), strings.Join(args, ", ")), nil
+				specs = append(specs, js)
 			default:
-				// Other := declare with let (info.Defs tells which variables are
-				// new). Multiple variables on the left become a destructuring
-				// assignment with holes for _.
+				// Without initializers, initialize with zero values. _ only
+				// discards its value, so it is not declared.
+				var vars []string
+				for _, id := range spec.Names {
+					if id.Name == "_" {
+						continue
+					}
+					zero, err := tp.zero(tp.pkg.TypesInfo.Defs[id].Type(), id.Pos())
+					if err != nil {
+						return "", err
+					}
+					vars = append(vars, tp.toJSLocalName(id.Name, id.Pos())+" = "+zero)
+				}
+				if len(vars) > 0 {
+					specs = append(specs, "let "+strings.Join(vars, ", ")+";")
+				}
 			}
-		case token.ASSIGN:
-			// = assigns as is, with a destructuring assignment like :=.
-		default:
-			// x op= y.
 		}
+		return strings.Join(specs, "\n"), nil
+	case *ast.BlockStmt:
+		body, err := tp.transpileBlock(s)
+		if err != nil {
+			return "", err
+		}
+		return "{\n" + body + "}", nil
+	case *ast.EmptyStmt:
+		return "", nil
 	// TODO: Support the statements below. Until then, they fall out of the
 	// switch into the unsupported error.
-	case *ast.DeclStmt:
-		// var x T initializes x with its zero value. With an initializer, it is
-		// translated like :=.
 	case *ast.IfStmt:
 	case *ast.ForStmt:
 	case *ast.RangeStmt:
@@ -253,6 +276,130 @@ func (tp *declTranspiler) transpileStmt(s ast.Stmt) (string, error) {
 	case *ast.DeferStmt:
 	}
 	return "", tp.errorf(s.Pos(), "unsupported statement %T", s)
+}
+
+// transpileAssign translates an assignment of := or = (tok) into JS. A var
+// declaration with initializers is also translated as :=. := declares the new
+// variables with let, and multiple variables on the left become a destructuring
+// assignment (with holes for _). Only identifiers are handled on the left.
+func (tp *declTranspiler) transpileAssign(tok token.Token, lhs, rhs []ast.Expr) (string, error) {
+	info := tp.pkg.TypesInfo
+	// lhsJS are the JS of the left side in order. _ is empty as a hole in the
+	// destructuring assignment.
+	lhsJS := make([]string, len(lhs))
+	// lhsDeclJS are the variables on the left declared with let (the new
+	// variables of :=, in info.Defs).
+	var lhsDeclJS []string
+	// hasAssign reports whether the left side has variables only assigned (the
+	// left side of =, and the existing variables := redeclares). It tells
+	// whether := mixes declarations and assignments (b, d := f() with an
+	// existing b).
+	var hasAssign bool
+	for i, l := range lhs {
+		// TODO: Support assignments to fields, elements (m[k] = v becomes
+		// .set on a Map), and pointers with the expressions.
+		id, ok := l.(*ast.Ident)
+		if !ok {
+			return "", tp.errorf(l.Pos(), "unsupported assignment to %T", l)
+		}
+		switch {
+		case id.Name == "_":
+		case tok == token.DEFINE && info.Defs[id] != nil:
+			lhsJS[i] = tp.toJSLocalName(id.Name, id.Pos())
+			lhsDeclJS = append(lhsDeclJS, lhsJS[i])
+		default:
+			js, err := tp.transpileExpr(id)
+			if err != nil {
+				return "", err
+			}
+			lhsJS[i] = js
+			hasAssign = true
+		}
+	}
+	// stateCall and stateFn are the call and the called function if the right
+	// side is a call to templrx.State or templrx.PersistedState. They are nil
+	// for other right sides.
+	var stateCall *ast.CallExpr
+	var stateFn *types.Func
+	if call, ok := rhs[0].(*ast.CallExpr); ok && len(rhs) == 1 {
+		fn, _ := typeutil.Callee(info, call).(*types.Func)
+		if fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == templrxPath && (fn.Name() == "State" || fn.Name() == "PersistedState") {
+			stateCall, stateFn = call, fn
+		}
+	}
+	switch {
+	case stateCall != nil && len(lhsDeclJS) == 1:
+		// {{ n := templrx.State(v) }} creates a State object and stores it in n.
+		// State returns one value, so n is the only variable on the left.
+		args, err := tp.transpileExprs(stateCall.Args)
+		if err != nil {
+			return "", err
+		}
+		// Pass the initial value wrapped in an arrow function returning the
+		// expression. The initial value is the last argument of both
+		// State(initial) and PersistedState(key, initial), so wrap the last of
+		// args.
+		// On the client side, every re-render calls the component function
+		// again, and so State. State uses the initial value only on the first
+		// render, where it creates the State object, and returns the previous
+		// State object afterwards. Passing the value as is would evaluate the
+		// unused initial expression every time, so pass a function State calls
+		// only when it needs the value.
+		// The parentheses keep a struct literal ({...}) from being read as the
+		// block of the arrow function.
+		args[len(args)-1] = "() => (" + args[len(args)-1] + ")"
+		tp.states = append(tp.states, info.Defs[lhs[0].(*ast.Ident)].(*types.Var))
+		return fmt.Sprintf("const %s = %s(%s);", lhsDeclJS[0], tp.toJSDeclRef(stateFn), strings.Join(args, ", ")), nil
+	case len(lhs) == 1:
+		rhsJS, err := tp.transpileExprs(rhs)
+		if err != nil {
+			return "", err
+		}
+		switch {
+		case lhsJS[0] == "":
+			// _ = v only evaluates v.
+			return rhsJS[0] + ";", nil
+		case len(lhsDeclJS) == 1:
+			return fmt.Sprintf("let %s = %s;", lhsJS[0], rhsJS[0]), nil
+		default:
+			return fmt.Sprintf("%s = %s;", lhsJS[0], rhsJS[0]), nil
+		}
+	default:
+		// Multiple variables on the left become a destructuring assignment.
+		rhsJS, err := tp.transpileExprs(rhs)
+		if err != nil {
+			return "", err
+		}
+		// rhsArray is the array on the right of the destructuring assignment.
+		var rhsArray string
+		switch len(rhsJS) {
+		case 1:
+			// f() of a, b := f() is translated to return its values as an
+			// array, so use it as is.
+			rhsArray = rhsJS[0]
+		default:
+			// a, b = b, a puts the expressions on the right into an array
+			// literal. It evaluates all of them before assigning, so a and b
+			// are swapped as in Go.
+			rhsArray = "[" + strings.Join(rhsJS, ", ") + "]"
+		}
+		lhsPattern := "[" + strings.Join(lhsJS, ", ") + "]"
+		switch {
+		case len(lhsDeclJS) == 0:
+			// If all variables on the left are only assigned (or _), assign
+			// with destructuring as is.
+			return fmt.Sprintf("%s = %s;", lhsPattern, rhsArray), nil
+		case !hasAssign:
+			// If all variables on the left are declared (or _), declare them
+			// with let in the destructuring assignment.
+			return fmt.Sprintf("let %s = %s;", lhsPattern, rhsArray), nil
+		default:
+			// If declared and only assigned variables are mixed (a, err := f()
+			// with an existing err), declare the declared ones with let first,
+			// and then assign all with destructuring.
+			return fmt.Sprintf("let %s;\n%s = %s;", strings.Join(lhsDeclJS, ", "), lhsPattern, rhsArray), nil
+		}
+	}
 }
 
 // transpileExpr translates an expression into JS.
